@@ -124,7 +124,7 @@ async function regenerateWatermarkedUploads() {
       await fs.readFile(originalPath),
       path.join(uploadsDir, entry.name),
       0.98,
-      0.18,
+      0.06, // igual que PRODUCT_WATERMARK en app/api/admin/_image-protection.ts
       "product",
     );
     count += 1;
@@ -137,7 +137,7 @@ async function regenerateWatermarkedUploads() {
   const protectedUploads = await protectPublicImages(uploadsDir, uploadOriginalsPrivate, {
     skipWatermarked: true,
     scale: 0.98,
-    opacity: 0.18,
+    opacity: 0.06,
     logo: "product",
   });
   const regeneratedWatermarkedUploads = await regenerateWatermarkedUploads();

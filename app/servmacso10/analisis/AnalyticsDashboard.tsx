@@ -3,11 +3,11 @@
 import React from "react";
 import { shownSku } from "@/lib/accessories";
 import { SalesTab, SellersTab } from "./SalesAnalyticsPanels";
-import { funnelAction, overviewAction, productsAction, searchesAction, sourcesAction } from "./actions";
+import { funnelAction, overviewAction, productsAction, searchesAction, sellerTrafficAction, sourcesAction } from "./actions";
 import { ColumnChart, Empty, fmt, LineChart, RankBars } from "./charts";
 import { allowedGroups, bucketLabel, limaDateInput, presetPeriod, PRESETS, type Group, type Period } from "./period";
 
-type Tab = "resumen" | "productos" | "busquedas" | "embudo" | "procedencia" | "ventas" | "vendedores";
+type Tab = "resumen" | "productos" | "busquedas" | "embudo" | "procedencia" | "ventas" | "vendedores" | "visitas";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "resumen", label: "Resumen" },
   { id: "productos", label: "Productos" },
@@ -17,7 +17,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 ];
 const GROUP_LABELS: Record<Group, string> = { hour: "Hora", day: "Día", week: "Semana", month: "Mes", year: "Año" };
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const SOURCE_LABELS: Record<string, string> = { direct: "Directo", search: "Buscadores (Google…)", social: "Redes sociales", campaign: "Campañas / anuncios", referral: "Otros sitios" };
+const SOURCE_LABELS: Record<string, string> = { direct: "Directo", search: "Buscadores (Google…)", social: "Redes sociales", campaign: "Campañas / anuncios", referral: "Otros sitios", unknown: "Sin datos (no aceptó cookies)" };
 const DEVICE_LABELS: Record<string, string> = { mobile: "Celular", tablet: "Tableta", desktop: "Computadora", desconocido: "Desconocido" };
 const money = (n: number) => `S/ ${Number(n || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pctText = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n.toLocaleString("es-PE")}%`);
@@ -80,13 +80,14 @@ function Status({ loading, error }: { loading: boolean; error: string }) {
 
 export default function AnalyticsDashboard({ isAdmin = true }: { isAdmin?: boolean }) {
   const [owner, setOwner] = React.useState("macsomenos");
-  const tabs = isAdmin ? [...TABS, { id: "ventas" as Tab, label: "Ventas" }, { id: "vendedores" as Tab, label: "Vendedores" }] : [{ id: "ventas" as Tab, label: "Mis ventas" }];
+  // Vendedor externo: visitas a sus productos y sus ventas (solo sus datos).
+  const tabs = isAdmin ? [...TABS, { id: "ventas" as Tab, label: "Ventas" }, { id: "vendedores" as Tab, label: "Vendedores" }] : [{ id: "visitas" as Tab, label: "Visitas" }, { id: "ventas" as Tab, label: "Mis ventas" }];
   const [presetKey, setPresetKey] = React.useState("30d");
   const [custom, setCustom] = React.useState(() => {
     const p = presetPeriod("30d");
     return { from: limaDateInput(p.from), to: limaDateInput(new Date(p.to.getTime() - 1)) };
   });
-  const [tab, setTab] = React.useState<Tab>(isAdmin ? "resumen" : "ventas");
+  const [tab, setTab] = React.useState<Tab>(isAdmin ? "resumen" : "visitas");
   const [nowStamp, setNowStamp] = React.useState(() => Date.now());
   const period: Period = React.useMemo(() => presetPeriod(presetKey, new Date(nowStamp), custom), [presetKey, custom, nowStamp]);
   const groups = allowedGroups(period);
@@ -143,6 +144,7 @@ export default function AnalyticsDashboard({ isAdmin = true }: { isAdmin?: boole
       </div>
 
       {tab === "ventas" && <SalesTab from={from} to={to} group={group} isAdmin={isAdmin} owner={owner} onOwner={setOwner} />}
+      {!isAdmin && tab === "visitas" && <SellerTrafficTab from={from} to={to} />}
       {isAdmin && tab === "vendedores" && <SellersTab from={from} to={to} onSelect={id=>{setOwner(id);setTab("ventas");}} />}
       {isAdmin && tab === "resumen" && <OverviewTab from={from} to={to} group={group} multiDay={period.to.getTime() - period.from.getTime() > 864e5 + 1} />}
       {isAdmin && tab === "productos" && <ProductsTab from={from} to={to} />}
@@ -499,6 +501,74 @@ function SourcesTab({ from, to }: { from: string; to: string }) {
               </div>
             ) : <Empty text="No hubo visitas desde campañas en este periodo. Usa enlaces con ?utm_source=…&utm_campaign=… en tus anuncios." />}
           </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+const limaDateTime = (value: string | null | undefined) =>
+  value ? new Date(value).toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "Nunca";
+
+/** Visitas a los productos del vendedor externo: cuáles se ven más, cuándo fue la última visita y de dónde llegan. */
+function SellerTrafficTab({ from, to }: { from: string; to: string }) {
+  const state = useLoad<any>(() => sellerTrafficAction(from, to), [from, to]);
+  const data = state.data;
+  const sourceLabel = (source: string | null | undefined) => (source ? SOURCE_LABELS[source] || source : "—");
+  return (
+    <div className="space-y-4">
+      <Status loading={state.loading} error={state.error} />
+      {data && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label="Visitas a tus productos" metric={data.totals.views} note="Cada vez que alguien abre la página de uno de tus productos." />
+            <div className="rounded-2xl border border-gray-200 bg-white p-4">
+              <div className="text-xs font-medium text-gray-500">Interés</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{fmt(data.totals.interest)}</div>
+              <div className="mt-1 text-[11px] leading-4 text-gray-500">Clics en WhatsApp + añadidos al carrito en el periodo.</div>
+            </div>
+            <div className="rounded-2xl border border-gray-200 bg-white p-4">
+              <div className="text-xs font-medium text-gray-500">Productos con visitas</div>
+              <div className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{fmt(data.totals.productsViewed)} <span className="text-base font-normal text-gray-500">de {fmt(data.totals.products)}</span></div>
+            </div>
+            <div className="rounded-2xl border border-gray-200 bg-white p-4">
+              <div className="text-xs font-medium text-gray-500">Última visita</div>
+              <div className="mt-1 text-lg font-semibold text-gray-900">{limaDateTime(data.totals.lastView)}</div>
+            </div>
+          </div>
+
+          <Card title="Tus productos más visitados" note="Visitas del periodo elegido. La última visita no depende del periodo.">
+            {data.items.length ? (
+              <ul className="divide-y divide-gray-100">
+                {data.items.map((item: any) => (
+                  <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium text-gray-900">
+                        {item.slug ? <a href={`/product/${item.slug}`} target="_blank" rel="noreferrer" className="hover:underline">{item.title}</a> : item.title}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {shownSku(item.sku) || item.sku} · {item.is_published ? "Publicado" : item.status === "sold" ? "Vendido" : "No publicado"} · Última visita: {limaDateTime(item.last_view)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-4 text-right tabular-nums">
+                      <div><div className="font-semibold text-gray-900">{fmt(item.views)}</div><div className="text-[11px] text-gray-500">visitas</div></div>
+                      <div><div className="font-semibold text-gray-900">{fmt(item.whatsapp + item.add_to_cart)}</div><div className="text-[11px] text-gray-500">interés</div></div>
+                      <div className="min-w-24"><div className="font-semibold text-gray-900">{sourceLabel(item.top_source)}</div><div className="text-[11px] text-gray-500">procedencia principal</div></div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty text="Todavía no tienes productos en el catálogo." />}
+          </Card>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card title="¿De dónde llegan?" note={`Procedencia de las visitas a tus productos.${data.attributedShare !== null && data.attributedShare < 100 ? ` Se conoce en el ${data.attributedShare}% de las visitas; el resto son visitantes que no aceptaron cookies y entraron por otra página.` : ""}`}>
+              <RankBars rows={data.sources.map((row: any) => ({ label: sourceLabel(row.source), value: row.views, note: row.share !== null ? `${row.share}%` : undefined }))} unit="visitas" />
+            </Card>
+            <Card title="Sitios que te envían visitas" note="Redes sociales, buscadores y otras páginas desde donde llegaron.">
+              <RankBars rows={data.referrers.map((row: any) => ({ label: row.referrer_host, value: row.views }))} unit="visitas" />
+            </Card>
+          </div>
         </>
       )}
     </div>

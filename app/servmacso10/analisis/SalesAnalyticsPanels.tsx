@@ -248,13 +248,31 @@ export function SalesTab({
                 cambio registrado. La suma excluye las restantes.
               </p>
             </Card>
-            <Card title="Margen">
-              <p className="text-lg font-semibold text-gray-700">
-                No disponible
-              </p>
-              <p className="mt-2 text-xs text-gray-500">
-                {data.summary.marginReason}
-              </p>
+            <Card title={data.summary.margin ? "Ganancia" : "Margen"}>
+              {data.summary.margin ? (
+                <>
+                  <p className={`text-2xl font-semibold tabular-nums ${data.summary.margin.profit.current < 0 ? "text-red-700" : "text-gray-900"}`}>
+                    {money(data.summary.margin.profit.current)}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-600">
+                    Costo de lo vendido: {money(data.summary.margin.cost)} · Antes: {money(data.summary.margin.profit.previous)}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">
+                    {data.summary.margin.coverage.sales} de {data.summary.margin.coverage.total} ventas tienen precio de costo.{" "}
+                    {data.summary.marginReason}
+                    {data.summary.margin.coverage.sales < data.summary.margin.coverage.total && " Agrega el costo en Inventario para incluir las demás."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-semibold text-gray-700">
+                    No disponible
+                  </p>
+                  <p className="mt-2 text-xs text-gray-500">
+                    {data.summary.marginReason}
+                  </p>
+                </>
+              )}
             </Card>
           </div>
           <Card

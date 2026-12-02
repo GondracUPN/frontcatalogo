@@ -53,7 +53,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const specText = metaIphone ? "" : [specs.ramVal && `${specs.ramVal} RAM`, specs.almVal, specs.colorCap && !baseName.toLowerCase().includes(specs.colorCap.toLowerCase()) ? specs.colorCap : ""].filter(Boolean).join(" ");
   const seoName = metaIphone || [baseName, specText].filter(Boolean).join(" ");
   const title = `${seoName}${conditionText ? ` ${conditionText}` : ""} en Lima`;
-  const description = `${seoName}${conditionText ? ` ${conditionText.toLowerCase()}` : ""}${metaPrice > 0 ? ` a ${formatSoles(withIgv(metaPrice))} con IGV` : ""}. Fotos reales y estado verificado. Recojo en Surco, contra entrega en Lima o envío a todo el Perú.`;
+  // Los productos de otros vendedores no se recogen en el almacén de Surco.
+  const deliveryMeta = item.seller ? "Contra entrega en Lima o envío a todo el Perú." : "Recojo en Surco, contra entrega en Lima o envío a todo el Perú.";
+  const description = `${seoName}${conditionText ? ` ${conditionText.toLowerCase()}` : ""}${metaPrice > 0 ? ` a ${formatSoles(withIgv(metaPrice))} con IGV` : ""}. Fotos reales y estado verificado. ${deliveryMeta}`;
   const url = `/product/${item.slug || slug}`;
   // Una unidad vendida o reservada no se ofrece en buscadores; su URL sigue
   // abriendo (enlaces compartidos) con alternativas disponibles.
@@ -562,8 +564,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
               {!notForSale && (
                 <div id="product-action" data-contact-primary className="scroll-mt-28">
-                  {accessoryPack ? <AccessoryPurchaseOptions productId={productId} pack={accessoryPack} stock={stock} saleType={saleType} salePrice={salePrice} product={{ title, sku, slug: item.slug || slug, price, condition: productCondition }} /> : <>
-                  <WhatsAppProductLink productId={productId} title={title} sku={sku} slug={item.slug || slug} price={price} condition={productCondition} variant={variantOptionLabel({ color: colorCap, ram: ramVal, storage: almVal || formatStorageDisplay(storageGb), batteryHealth, batteryCycles })} />
+                  {accessoryPack ? <AccessoryPurchaseOptions productId={productId} pack={accessoryPack} stock={stock} saleType={saleType} salePrice={salePrice} product={{ title, sku, slug: item.slug || slug, price, condition: productCondition, seller: item.seller || null }} /> : <>
+                  <WhatsAppProductLink productId={productId} seller={item.seller || null} title={title} sku={sku} slug={item.slug || slug} price={price} condition={productCondition} variant={variantOptionLabel({ color: colorCap, ram: ramVal, storage: almVal || formatStorageDisplay(storageGb), batteryHealth, batteryCycles })} />
                   <div className="mt-3">
                   <AddToCartClient
                     productId={productId}
@@ -582,7 +584,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               {!notForSale && (
                 <ul className="grid gap-1.5 border-t border-[color:var(--border)] pt-4 text-sm text-[color:var(--foreground-soft)]">
                   <li>Solicitas sin pagar: confirmamos la disponibilidad por WhatsApp.</li>
-                  <li>Recojo siempre gratis en nuestro almacén de Surco (<a href={WAREHOUSE_MAP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[color:var(--accent-strong)] hover:underline">ver ubicación</a>) o entrega en centros comerciales de Lima, con costo a confirmar.</li>
+                  {/* Producto de otro vendedor: solo su punto de recojo, si lo configuró; nunca el almacén de Macsomenos. */}
+                  {!item.seller ? (
+                    <li>Recojo siempre gratis en nuestro almacén de Surco (<a href={WAREHOUSE_MAP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[color:var(--accent-strong)] hover:underline">ver ubicación</a>) o entrega en centros comerciales de Lima, con costo a confirmar.</li>
+                  ) : item.seller.pickup ? (
+                    <li>Recojo gratis en {item.seller.pickup}.</li>
+                  ) : null}
                   <li><a href="#condiciones" className="font-semibold text-[color:var(--accent-strong)] hover:underline">Garantía, pagos y entregas</a></li>
                 </ul>
               )}
@@ -602,12 +609,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         {/* Condiciones generales de la tienda (la garantía de esta unidad ya figura en sus características). */}
         <div id="condiciones" className="mt-6 scroll-mt-24">
-          <PurchaseInformation category={category} />
+          <PurchaseInformation category={category} seller={item.seller || null} />
         </div>
 
         {category && <Suspense fallback={null}><ProductAlternatives item={item} category={category} catalog={catalogPromise} excludeSlugs={allUnits.map((variant: any) => String(variant.slug))} /></Suspense>}
       </div>
-      {!notForSale && !accessoryPack && <MobileProductAction productId={productId} product={{ title, sku, slug: item.slug || slug, price, condition: productCondition, variant: variantOptionLabel({ color: colorCap, ram: ramVal, storage: almVal || formatStorageDisplay(storageGb), batteryHealth, batteryCycles }) }} />}
+      {!notForSale && !accessoryPack && <MobileProductAction productId={productId} product={{ title, sku, slug: item.slug || slug, price, condition: productCondition, seller: item.seller || null, variant: variantOptionLabel({ color: colorCap, ram: ramVal, storage: almVal || formatStorageDisplay(storageGb), batteryHealth, batteryCycles }) }} />}
     </div>
   );
 }

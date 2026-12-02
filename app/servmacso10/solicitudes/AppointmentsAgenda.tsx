@@ -9,6 +9,7 @@ import {
   saveAppointmentAction,
   searchAppointmentProductsAction,
   type AppointmentProduct,
+  type AppointmentType,
 } from "./actions";
 import { appointmentWhatsappLink, dayLabel, limaParts, limaTime, toLimaInput } from "./contact";
 
@@ -29,8 +30,16 @@ const STATE_TONES: Record<string, string> = {
   skipped: "bg-gray-200 text-gray-700",
 };
 
-const emptyForm = { customerName: "", customerContact: "", productId: "", productTitle: "", sku: "", scheduledAt: "", note: "", sourceRequestId: "" };
+export const emptyForm = {
+  customerName: "", customerContact: "", productId: "", productTitle: "", sku: "", scheduledAt: "", note: "", sourceRequestId: "",
+  appointmentType: "almacen" as AppointmentType, deliveryLocation: "",
+};
 type Form = typeof emptyForm;
+
+const TYPE_OPTIONS: [AppointmentType, string][] = [["almacen", "Cita en almacén"], ["entrega", "Cita de entrega"]];
+
+// Horas en punto y medias horas, de 07:00 a 22:00.
+const TIME_SLOTS = Array.from({ length: 31 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 
 export default function AppointmentsAgenda({ prefill, onPrefillUsed }: { prefill: AppointmentPrefill | null; onPrefillUsed: () => void }) {
   const [items, setItems] = React.useState<Appointment[]>([]);
@@ -105,6 +114,12 @@ export default function AppointmentsAgenda({ prefill, onPrefillUsed }: { prefill
         </div>
         <div className="text-gray-700">{item.customer_contact.startsWith("@") ? `Usuario WhatsApp: ${item.customer_contact}` : `Número: ${item.customer_contact}`}</div>
         <div className="text-gray-700">{item.product_title} · SKU {item.sku || "-"}</div>
+        <div className="flex flex-wrap items-center gap-2 text-gray-700">
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${item.appointment_type === "entrega" ? "bg-violet-100 text-violet-800" : "bg-sky-100 text-sky-800"}`}>
+            {item.appointment_type === "entrega" ? "Entrega" : "Almacén"}
+          </span>
+          {item.appointment_type === "entrega" && item.delivery_location && <span>📍 {item.delivery_location}</span>}
+        </div>
         {item.note && <div className="rounded-lg bg-gray-50 p-2 text-gray-700">{item.note}</div>}
         {item.status === "scheduled" && (
           <div className="flex flex-wrap gap-1.5">
@@ -199,15 +214,21 @@ function formFromAppointment(item: Appointment): Form {
     scheduledAt: toLimaInput(item.scheduled_at),
     note: item.note || "",
     sourceRequestId: item.source_request_id || "",
+    appointmentType: item.appointment_type === "entrega" ? "entrega" : "almacen",
+    deliveryLocation: item.delivery_location || "",
   };
 }
 
-function AppointmentForm({ id, initial, onClose, onSaved }: { id: string | null; initial: Form; onClose: () => void; onSaved: () => void }) {
+export function AppointmentForm({ id, initial, onClose, onSaved }: { id: string | null; initial: Form; onClose: () => void; onSaved: () => void }) {
   const [form, setForm] = React.useState<Form>(initial);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
   const [results, setResults] = React.useState<AppointmentProduct[]>([]);
   const [searching, setSearching] = React.useState(false);
+  const [date = "", time = ""] = form.scheduledAt.split("T");
+  // Una hora guardada fuera de las medias horas (citas antiguas) sigue apareciendo como opción.
+  const timeSlots = time && !TIME_SLOTS.includes(time) ? [...TIME_SLOTS, time].sort() : TIME_SLOTS;
+  const setDateTime = (nextDate: string, nextTime: string) => setForm((current) => ({ ...current, scheduledAt: nextDate || nextTime ? `${nextDate}T${nextTime}` : "" }));
   const field = (name: keyof Form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((current) => ({ ...current, [name]: event.target.value }));
 
   React.useEffect(() => {
@@ -227,7 +248,8 @@ function AppointmentForm({ id, initial, onClose, onSaved }: { id: string | null;
     event.preventDefault();
     if (saving) return;
     setError("");
-    if (!form.scheduledAt) return setError("Elige fecha y hora de la cita.");
+    if (!date || !time) return setError("Elige fecha y hora de la cita.");
+    if (form.appointmentType === "entrega" && !form.deliveryLocation.trim()) return setError("Indica dónde será la entrega.");
     const body: Partial<AppointmentInput> = {
       customerName: form.customerName,
       customerContact: form.customerContact,
@@ -237,6 +259,8 @@ function AppointmentForm({ id, initial, onClose, onSaved }: { id: string | null;
       // Hora de Lima explícita: no depende de la zona del navegador.
       scheduledAt: `${form.scheduledAt}${form.scheduledAt.length === 16 ? ":00" : ""}-05:00`,
       note: form.note,
+      appointmentType: form.appointmentType,
+      deliveryLocation: form.appointmentType === "entrega" ? form.deliveryLocation : "",
     };
     if (!id && form.sourceRequestId) body.sourceRequestId = form.sourceRequestId;
     setSaving(true);
@@ -298,9 +322,33 @@ function AppointmentForm({ id, initial, onClose, onSaved }: { id: string | null;
         <label className="grid gap-1">SKU
           <input value={form.sku} onChange={field("sku")} maxLength={80} className="min-h-11 rounded-lg border px-3" />
         </label>
-        <label className="grid gap-1">Fecha y hora (Lima)
-          <input type="datetime-local" value={form.scheduledAt} onChange={field("scheduledAt")} required className="min-h-11 rounded-lg border px-3" />
-        </label>
+        <fieldset className="grid gap-1">
+          <legend className="mb-1">Tipo de cita</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {TYPE_OPTIONS.map(([value, label]) => (
+              <label key={value} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-3 text-center ${form.appointmentType === value ? "border-gray-900 bg-gray-900 font-semibold text-white" : "border-gray-300 bg-white text-gray-700"}`}>
+                <input type="radio" name="appointment-type" value={value} checked={form.appointmentType === value} onChange={() => setForm((current) => ({ ...current, appointmentType: value }))} className="sr-only" />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {form.appointmentType === "entrega" && (
+          <label className="grid gap-1">Lugar de entrega
+            <input value={form.deliveryLocation} onChange={field("deliveryLocation")} required maxLength={300} placeholder="Dirección, distrito o punto de encuentro" className="min-h-11 rounded-lg border px-3" />
+          </label>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="grid gap-1">Fecha (Lima)
+            <input type="date" value={date} onChange={(event) => setDateTime(event.target.value, time)} required className="min-h-11 rounded-lg border px-3" />
+          </label>
+          <label className="grid gap-1">Hora
+            <select value={time} onChange={(event) => setDateTime(date, event.target.value)} required className="min-h-11 rounded-lg border bg-white px-3">
+              <option value="" disabled>Elige hora</option>
+              {timeSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+            </select>
+          </label>
+        </div>
         <label className="grid gap-1">Nota (opcional)
           <textarea value={form.note} onChange={field("note")} maxLength={500} rows={2} className="rounded-lg border px-3 py-2" />
         </label>

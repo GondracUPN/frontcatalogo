@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { isCloudinaryConfigured, uploadImageToCloudinary } from "@/lib/cloudinary";
-import { ALLOWED_IMAGE_MIME, EXT_BY_MIME, applyWatermark, watermarkBuffer } from "../_image-protection";
+import { ALLOWED_IMAGE_MIME, EXT_BY_MIME, PRODUCT_WATERMARK, applyWatermark, watermarkBuffer } from "../_image-protection";
 import { requireStaff } from "../_admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const name = `${crypto.randomUUID()}${ext}`;
 
     if (isCloudinaryConfigured()) {
-      const watermarked = await watermarkBuffer(buf, { scale: 0.98, opacity: 0.18, logo: "product" });
+      const watermarked = await watermarkBuffer(buf, PRODUCT_WATERMARK);
       const uploaded = await uploadImageToCloudinary(watermarked, {
         scope: "products",
         publicId: path.basename(name, ext),
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     const wmName = `wm-${name}`;
     const wmDest = path.join(uploadDir, wmName);
-    await applyWatermark(buf, wmDest, { scale: 0.98, opacity: 0.18, logo: "product" });
+    await applyWatermark(buf, wmDest, PRODUCT_WATERMARK);
     const url = `/uploads/${wmName}`;
     return NextResponse.json({ ok: true, url, watermarkedUrl: url });
   } catch (err) {

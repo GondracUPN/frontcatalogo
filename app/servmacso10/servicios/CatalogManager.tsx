@@ -169,7 +169,17 @@ function compareSkuRows(a: CatalogRow, b: CatalogRow) {
   return left.raw.localeCompare(right.raw);
 }
 
-export default function CatalogManager({ initialItems, inventoryItems = [], canDelete = true, search = "", onlyCategory }: { initialItems: CatalogRow[]; inventoryItems?: any[]; canDelete?: boolean; search?: string; onlyCategory?: string }) {
+export default function CatalogManager({ initialItems, inventoryItems = [], canDelete = true, deleteMode = "direct", search = "", onlyCategory }: { initialItems: CatalogRow[]; inventoryItems?: any[]; canDelete?: boolean; deleteMode?: "direct" | "request"; search?: string; onlyCategory?: string }) {
+  /** Despublica o, si quien usa el panel no puede hacerlo directamente, envía la solicitud. Devuelve true si se despublicó. */
+  const unpublishOrRequest = async (productId: string) => {
+    if (deleteMode === "request" && !confirm("¿Solicitar que se retire este producto del catálogo? Se retirará cuando lo aprueben.")) return false;
+    const result = await unpublishProduct(productId);
+    if (result.requested) {
+      alert(result.alreadyRequested ? "Ya hay una solicitud pendiente para este producto." : `Solicitud enviada. Se retirará cuando la apruebe ${result.approver === "seller" ? "el vendedor responsable" : "el administrador"}.`);
+      return false;
+    }
+    return true;
+  };
   const [items, setItems] = React.useState<CatalogRow[]>(initialItems || []);
   const [inventoryRows, setInventoryRows] = React.useState<any[]>(inventoryItems || []);
   const [categoryFilter, setCategoryFilter] = React.useState("all");
@@ -186,7 +196,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
     exchangeRate: string;
     customerName: string;
     customerPhone: string;
-    customerKind: "tranquilo" | "regateador";
+    customerKind: "tranquilo" | "medio" | "regateador";
     salePlaceType: "" | "almacen" | "otro";
     saleLocation: string;
     clientPhotoUrl?: string;
@@ -527,7 +537,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                     {canDelete && <button
                       onClick={async () => {
                         try {
-                          await unpublishProduct(row.product?.id || row.id);
+                          if (!(await unpublishOrRequest(row.product?.id || row.id))) return;
                           window.dispatchEvent(new Event("staged-products-updated"));
                           setItems((arr) => arr.filter((r) => r.id !== row.id));
                         } catch {
@@ -535,8 +545,8 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                         }
                       }}
                       className="rounded bg-red-600 p-2 text-white hover:bg-red-700"
-                      aria-label="Eliminar producto del catalogo"
-                      title="Eliminar"
+                      aria-label={deleteMode === "request" ? "Solicitar retirar producto del catalogo" : "Eliminar producto del catalogo"}
+                      title={deleteMode === "request" ? "Solicitar eliminación" : "Eliminar"}
                     >
                       <DeleteIcon />
                     </button>}
@@ -619,7 +629,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                         <button
                           onClick={async () => {
                             try {
-                              await unpublishProduct(linked.catalogProduct.id);
+                              if (!(await unpublishOrRequest(linked.catalogProduct.id))) return;
                               window.dispatchEvent(new Event("staged-products-updated"));
                               await refreshCatalog();
                             } catch {
@@ -730,6 +740,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
               className="w-full border rounded px-3 py-2 mb-3 bg-white"
             >
               <option value="tranquilo">Tranquilo</option>
+              <option value="medio">Medio</option>
               <option value="regateador">Regateador</option>
             </select>
             <label className="block text-sm text-gray-700 mb-1">Lugar de venta</label>

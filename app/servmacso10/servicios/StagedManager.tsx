@@ -10,10 +10,18 @@ import dynamic from "next/dynamic";
 import { deleteStaged, listStaged, markStagedProductSold } from "../../actions";
 import { dateInputInPeru } from "../../utils/peruTime";
 import { DeleteIcon, PublishIcon, SellIcon } from "./ActionIcons";
+import { depositLabel, emptyReservationForm, ReservationForm } from "../solicitudes/ReservationsPanel";
+import { cancelReservationAction } from "../solicitudes/actions";
 
 const StagedPublishModal = dynamic(() => import("./PublishModal"), { ssr: false });
 
-export default function StagedManager({ initialItems, sealedPresets = [], canDelete = true, search = "", onlyCategory }: { initialItems: any[]; sealedPresets?: any[]; canDelete?: boolean; search?: string; onlyCategory?: string }) {
+/** "2026-12-05" → "05/12". */
+const reservationDay = (key: unknown) => {
+  const text = String(key || "");
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? `${text.slice(8, 10)}/${text.slice(5, 7)}` : "-";
+};
+
+export default function StagedManager({ initialItems, sealedPresets = [], canDelete = true, deleteMode = "direct", search = "", onlyCategory }: { initialItems: any[]; sealedPresets?: any[]; canDelete?: boolean; deleteMode?: "direct" | "request"; search?: string; onlyCategory?: string }) {
   const [items, setItems] = React.useState<any[]>(initialItems || []);
   const [open, setOpen] = React.useState<null | any>(null);
   const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(new Set());
@@ -26,12 +34,15 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
     exchangeRate: string;
     customerName: string;
     customerPhone: string;
-    customerKind: "tranquilo" | "regateador";
+    customerKind: "tranquilo" | "medio" | "regateador";
     salePlaceType: "" | "almacen" | "otro";
     saleLocation: string;
     clientPhotoUrl?: string;
   }>(null);
   const [selling, setSelling] = React.useState(false);
+  // Editar (fechas, monto, cliente) o anular la reserva directamente desde Inventario.
+  const [reservationEdit, setReservationEdit] = React.useState<null | { id: string; form: typeof emptyReservationForm }>(null);
+  const [reservationBusy, setReservationBusy] = React.useState("");
   const clientPhotoUploadRef = React.useRef<ClientPhotoUpload | null>(null);
   const sellingRef = React.useRef(false);
 
@@ -135,14 +146,49 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
   };
 
   const deleteItem = async (it: any) => {
-    if (!confirm("¿Eliminar este borrador del inventario?")) return;
+    const asRequest = deleteMode === "request";
+    if (!confirm(asRequest ? "¿Solicitar que se elimine este producto del inventario? Se eliminará cuando lo aprueben." : "¿Eliminar este borrador del inventario?")) return;
     try {
-      await deleteStaged(it.id);
+      const result = await deleteStaged(it.id);
+      if (result.requested) {
+        alert(result.alreadyRequested ? "Ya hay una solicitud pendiente para eliminar este producto." : `Solicitud enviada. Se eliminará cuando la apruebe ${result.approver === "seller" ? "el vendedor responsable" : "el administrador"}.`);
+        return;
+      }
       setItems((arr) => arr.filter((a) => a.id !== it.id));
       window.dispatchEvent(new Event("staged-products-updated"));
     } catch (error) {
       alert(error instanceof Error ? error.message : "No se pudo eliminar el borrador");
     }
+  };
+
+  const editReservation = (it: any) => {
+    const r = it.reservation;
+    const amount = Number(r?.amount || 0);
+    setReservationEdit({
+      id: r.id,
+      form: {
+        ...emptyReservationForm,
+        stagedId: it.id,
+        productLabel: `${it.title || "Equipo"} · SKU ${displaySku(it.sku) || "-"}`,
+        customerName: r.customerName || "",
+        customerContact: r.customerContact || "",
+        amount: amount > 0 ? String(amount) : "",
+        noDeposit: !(amount > 0),
+        mode: r.fromDate ? "range" : "day",
+        fromDate: String(r.fromDate || "").slice(0, 10),
+        untilDate: String(r.untilDate || "").slice(0, 10),
+        note: r.note || "",
+      },
+    });
+  };
+
+  const cancelReservation = async (it: any) => {
+    if (!confirm(`¿Anular la reserva de ${it.title || "este equipo"}? El equipo queda libre en Inventario para venderlo o publicarlo.`)) return;
+    setReservationBusy(it.id);
+    const result = await cancelReservationAction(it.reservation.id);
+    setReservationBusy("");
+    if (!result.ok) return alert(result.error);
+    window.dispatchEvent(new Event("staged-products-updated"));
   };
 
   const openForPublish = (it: any) => {
@@ -165,16 +211,30 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
       <td data-label="SKU" className="p-2 text-gray-900">{(isAccessory(it) ? accessorySku(it) : displaySku(it.sku))}</td>
       <td data-label="Costo compra" className="p-2 text-gray-900">{costoCompra(it)}</td>
       <td data-label="Precio" className="p-2 text-gray-900">{it.price}</td>
-      <td data-label="Estado" className="p-2"><span className="px-2 py-1 rounded bg-gray-100 text-gray-900">{it.status}</span></td>
+      <td data-label="Estado" className="p-2">
+        {it.reservation ? (
+          <span
+            className={`inline-block rounded px-2 py-1 text-xs font-semibold ${it.reservation.overdue ? "bg-red-100 text-red-800" : "bg-violet-100 text-violet-800"}`}
+            title={`${it.reservation.customerName || "Cliente"} · ${it.reservation.customerContact}`}
+          >
+            {it.reservation.overdue ? "Reserva atrasada" : "Reservado"} · {depositLabel(it.reservation.amount)} · hasta {reservationDay(it.reservation.untilDate)}
+          </span>
+        ) : (
+          <span className="px-2 py-1 rounded bg-gray-100 text-gray-900">{it.status}</span>
+        )}
+      </td>
       <td className="p-2 flex flex-wrap gap-2">
-        <button
-          onClick={() => openForPublish(it)}
-          className="rounded bg-emerald-600 p-2 text-white hover:bg-emerald-700"
-          aria-label="Publicar producto"
-          title="Publicar"
-        >
-          <PublishIcon />
-        </button>
+        {/* Reservado: no se publica hasta que la reserva venza; entonces el botón sale en rojo. */}
+        {(!it.reservation || it.reservation.overdue) && (
+          <button
+            onClick={() => openForPublish(it)}
+            className={`rounded p-2 text-white ${it.reservation ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}`}
+            aria-label={it.reservation ? "Publicar producto (reserva vencida)" : "Publicar producto"}
+            title={it.reservation ? "Publicar (la reserva venció sin pago)" : "Publicar"}
+          >
+            <PublishIcon />
+          </button>
+        )}
         <button
           onClick={() => setSoldModal({
             item: it,
@@ -183,24 +243,46 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             price: String(it?.price || 0),
             quantity: "1",
             exchangeRate: "",
-            customerName: "",
-            customerPhone: "",
+            customerName: it.reservation?.customerName || "",
+            customerPhone: it.reservation?.customerContact || "",
             customerKind: "tranquilo",
             salePlaceType: "",
             saleLocation: "",
           })}
-          className="rounded bg-amber-600 p-2 text-white hover:bg-amber-700"
-          aria-label="Vender producto"
-          title="Vender"
+          className={`rounded p-2 text-white ${it.reservation ? "bg-violet-600 hover:bg-violet-700" : "bg-amber-600 hover:bg-amber-700"}`}
+          aria-label={it.reservation ? "Vender producto reservado" : "Vender producto"}
+          title={it.reservation ? "Vender al cliente que reservó" : "Vender"}
         >
           <SellIcon />
         </button>
-        {canDelete && (
+        {it.reservation && (
+          <>
+            <button
+              type="button"
+              disabled={reservationBusy === it.id}
+              onClick={() => editReservation(it)}
+              className="rounded border border-violet-300 px-2 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-50"
+              title="Cambiar la fecha, el monto o el cliente de la reserva"
+            >
+              Editar reserva
+            </button>
+            <button
+              type="button"
+              disabled={reservationBusy === it.id}
+              onClick={() => cancelReservation(it)}
+              className="rounded border border-red-300 px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+              title="Anular la reserva: el equipo queda libre en Inventario"
+            >
+              {reservationBusy === it.id ? "Anulando…" : "Anular reserva"}
+            </button>
+          </>
+        )}
+        {canDelete && !it.reservation && (
           <button
             onClick={() => deleteItem(it)}
             className="rounded bg-red-600 p-2 text-white hover:bg-red-700"
-            aria-label="Eliminar producto"
-            title="Eliminar"
+            aria-label={deleteMode === "request" ? "Solicitar eliminar producto" : "Eliminar producto"}
+            title={deleteMode === "request" ? "Solicitar eliminación" : "Eliminar"}
           >
             <DeleteIcon />
           </button>
@@ -310,6 +392,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             <label className="mb-1 block text-sm text-gray-700">Tipo de cliente</label>
             <select value={soldModal.customerKind} onChange={(e) => setSoldModal({ ...soldModal, customerKind: e.target.value as any })} className="mb-3 w-full rounded border px-3 py-2">
               <option value="tranquilo">Tranquilo</option>
+              <option value="medio">Medio</option>
               <option value="regateador">Regateador</option>
             </select>
             <label className="mb-1 block text-sm text-gray-700">Lugar de venta</label>
@@ -418,6 +501,17 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             </div>
           </div>
         </div>
+      )}
+      {reservationEdit && (
+        <ReservationForm
+          id={reservationEdit.id}
+          initial={reservationEdit.form}
+          onClose={() => setReservationEdit(null)}
+          onSaved={() => {
+            setReservationEdit(null);
+            window.dispatchEvent(new Event("staged-products-updated"));
+          }}
+        />
       )}
     </div>
   );

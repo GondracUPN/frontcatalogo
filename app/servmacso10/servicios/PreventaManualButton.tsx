@@ -7,7 +7,7 @@ type DraftItem = Record<string, unknown>;
 
 // Para un vendedor independiente (sin acceso al inventario de Macsomenos) el
 // botón se llama «Ingresar producto» y abre el formulario como venta normal.
-export default function PreventaManualButton({ independent = false }: { independent?: boolean }) {
+export default function PreventaManualButton({ independent = false, skuPrefix = "" }: { independent?: boolean; skuPrefix?: string }) {
   const [open, setOpen] = React.useState(false);
   const draft = React.useMemo<DraftItem>(() => ({
     title: independent ? "" : "Preventa",
@@ -18,7 +18,9 @@ export default function PreventaManualButton({ independent = false }: { independ
     images: [],
     notes: null,
     sale_type: independent ? "VENTA_SIMPLE" : "PREVENTA",
-  }), [independent]);
+    // Código de SKU del vendedor externo: el formulario pide solo el número.
+    __skuPrefix: skuPrefix || undefined,
+  }), [independent, skuPrefix]);
 
   return (
     <>

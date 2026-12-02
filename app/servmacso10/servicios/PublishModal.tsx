@@ -13,6 +13,7 @@ import { mapInOrder, uploadProductImage } from "./uploadProductImage";
 import { formatStorageCompact, formatStorageDisplay } from "@/lib/storage";
 import { buildAppleWatchTitle } from "@/lib/watch";
 import { createManualPreventaDraft, deleteStaged, updateStaged, publishStaged, replacePreventaWithInventory } from "../../actions";
+import { useSellerKind } from "./useSellerKind";
 import {
   DEFAULT_PRODUCT_VERSION_CONFIG,
   getIphoneStorageOptionsFromConfig,
@@ -656,6 +657,13 @@ export default function PublishModal({
     if (legacyDiscount > 0) return "PROMOCION";
     return "VENTA_SIMPLE";
   });
+  // Precio de costo: solo las tiendas (vendedor externo y su equipo, vinculado a él), en sus propios productos.
+  const sellerKind = useSellerKind();
+  const ownsCost = (sellerKind === "external" || sellerKind === "team") && (!String(item?.id || "").trim() || (item?.owner_user_id !== null && item?.owner_user_id !== undefined));
+  const [purchaseCost, setPurchaseCost] = React.useState<string>(() => {
+    const raw = String(item?.category || "").toLowerCase() === "accesorios" ? notes?.costoCompraUnitario : notes?.valor?.costoTotal;
+    return raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) ? "" : String(Number(raw));
+  });
   const [salePrice, setSalePrice] = React.useState<number>(() => {
     const persistedPrice = Number(item?.price ?? notes?.salePrice ?? 0);
     if (persistedPrice > 0) return persistedPrice;
@@ -1004,10 +1012,17 @@ export default function PublishModal({
 
   const errors: string[] = [];
   const requiresBatteryInfo = saleType !== "PREVENTA" && productCondition !== "Nuevo" && !isUnusedOpenBox;
-  const normalizedManualSku = normalizeManualSku(manualSku);
-  const headerSku = displaySku(
-    item?.sku || (normalizedManualSku ? (saleType === "PREVENTA" ? `PREV-${normalizedManualSku}` : normalizedManualSku) : "")
-  );
+  // Vendedor externo con código propio: el SKU es «CODIGO-número» y se envía solo el número (el servidor añade el código).
+  const sellerSkuPrefix = !item?.id && category !== "accesorios" ? String(item?.__skuPrefix || "").trim().toUpperCase() : "";
+  const sellerSkuNumber = sellerSkuPrefix
+    ? normalizeSku(manualSku).replace(/\s+/g, "").replace(new RegExp(`^${sellerSkuPrefix}[-_]?`), "")
+    : "";
+  const normalizedManualSku = sellerSkuPrefix ? sellerSkuNumber : normalizeManualSku(manualSku);
+  const headerSku = sellerSkuPrefix
+    ? (sellerSkuNumber ? `${sellerSkuPrefix}-${sellerSkuNumber}` : "")
+    : displaySku(
+      item?.sku || (normalizedManualSku ? (saleType === "PREVENTA" ? `PREV-${normalizedManualSku}` : normalizedManualSku) : "")
+    );
   const isCatalogEdit = Boolean(item?.__catalogProductId || String(item?.status || "").toLowerCase() === "published");
   if (!category) errors.push("Selecciona el tipo de producto");
   if (!saleType) errors.push("Selecciona el tipo de venta");
@@ -1530,6 +1545,7 @@ export default function PublishModal({
         discountMode: saleType === "PROMOCION" ? discountMode : null,
         finalPrice: saleType === "PROMOCION" ? finalPrice : null,
         minOfferPrice: saleType === "OFERTA" ? minOfferPrice : null,
+        ...(ownsCost ? { purchaseCost: purchaseCost.trim() } : {}),
       }, { revalidate: false });
       if (!updateResult.ok) throw new Error(updateResult.error || "No se pudo guardar el producto");
       const mergeStagedIds = !isAccesorio && productCondition === "Nuevo" && Number(stock || 1) > 1
@@ -1616,10 +1632,12 @@ export default function PublishModal({
                   value={manualSku}
                   onChange={(e) => setManualSku(e.target.value)}
                   className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a84ff]"
-                  placeholder="MS-303"
+                  placeholder={sellerSkuPrefix ? `${sellerSkuPrefix}-12` : "MS-303"}
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  En preventa se guardara como {normalizedManualSku ? `PREV-${normalizedManualSku}` : "PREV-MS-..."}.
+                  {sellerSkuPrefix
+                    ? `Se guardará como ${sellerSkuPrefix}-${sellerSkuNumber || "número"}. Déjalo vacío para usar el siguiente número libre.`
+                    : `En preventa se guardara como ${normalizedManualSku ? `PREV-${normalizedManualSku}` : "PREV-MS-..."}.`}
                 </p>
               </div>
             )}
@@ -2468,6 +2486,12 @@ export default function PublishModal({
               </div>}
             </fieldset>}
             {isAccesorio && <CompatibleModelsField value={compat} servicesLabels={servicesCompatLabels} hasManual={hasManualCompatibleModels(notes)} onChange={setCompat} />}
+            {ownsCost && (
+              <div>
+                <label htmlFor="publish-purchase-cost" className="block text-sm">{isAccesorio ? "Precio de costo por unidad (S/)" : "Precio de costo (S/)"} <span className="text-gray-500">(opcional, solo lo ve tu tienda)</span></label>
+                <input id="publish-purchase-cost" type="number" min="0" step="0.01" inputMode="decimal" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="Lo que te costó, para calcular tu ganancia" className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#0a84ff]" />
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="publish-sale-price" className="block text-sm">{isAccesorio ? "Precio por unidad (S/)" : "Precio de venta (S/)"}</label>

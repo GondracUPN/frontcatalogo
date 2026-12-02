@@ -106,6 +106,8 @@ export type Appointment = {
   sku: string | null;
   scheduled_at: string;
   note: string | null;
+  appointment_type?: AppointmentType | null;
+  delivery_location?: string | null;
   status: "scheduled" | "done" | "cancelled";
   source_request_id: string | null;
   reminders: Record<"day_before" | "same_day", { state: string; dueAt?: string; reason?: string; lastError?: string | null }>;
@@ -119,8 +121,12 @@ export type AppointmentInput = {
   sku?: string;
   scheduledAt: string;
   note?: string;
+  appointmentType?: AppointmentType;
+  deliveryLocation?: string;
   sourceRequestId?: string | null;
 };
+
+export type AppointmentType = "almacen" | "entrega";
 
 export async function listAppointmentsAction(params: { status?: string; from?: string } = {}) {
   const qs = new URLSearchParams();
@@ -157,6 +163,75 @@ export async function searchAppointmentProductsAction(q: string) {
         sku: String(item.sku || ""),
         status: String(item.status || ""),
         catalogProductId: item.catalog_product_id ? String(item.catalog_product_id) : null,
+      })),
+    },
+  };
+}
+
+// ----- Reservas de equipos -----
+export type ReservationView = "active" | "overdue" | "paid" | "cancelled" | "released";
+
+export type Reservation = {
+  id: string;
+  staged_id: string;
+  sku: string | null;
+  product_title: string;
+  customer_name: string | null;
+  customer_contact: string;
+  deposit_amount: string | number;
+  from_date: string | null;
+  until_date: string;
+  note: string | null;
+  status: "active" | "paid" | "cancelled" | "released";
+  was_published: boolean;
+  overdue: boolean;
+  closed_at: string | null;
+  created_at: string;
+};
+
+export type ReservationInput = {
+  stagedId: string;
+  customerName?: string;
+  customerContact: string;
+  amount: string;
+  fromDate?: string;
+  untilDate: string;
+  note?: string;
+};
+
+export type ReservableProduct = { id: string; title: string; sku: string; status: string; price: number; reserved: boolean };
+
+export async function listReservationsAction(status: ReservationView) {
+  return call<{ items: Reservation[]; counts: { active: number; overdue: number } }>(`/admin/reservations?${new URLSearchParams({ status })}`);
+}
+
+export async function saveReservationAction(id: string | null, body: Partial<ReservationInput>) {
+  const result = await call<Reservation>(id ? `/admin/reservations/${enc(id)}` : "/admin/reservations", { method: "POST", body: JSON.stringify(body) });
+  // Reservar un equipo publicado lo retira del catálogo.
+  if (result.ok && !id) revalidateTag("catalog-products");
+  return result;
+}
+
+export async function cancelReservationAction(id: string) {
+  return call<Reservation>(`/admin/reservations/${enc(id)}/cancel`, { method: "POST", body: "{}" });
+}
+
+/** Equipos reservables (sin accesorios, vendidos ni ocultos). */
+export async function searchReservableProductsAction(q: string) {
+  const term = q.trim();
+  if (term.length < 2) return { ok: true as const, data: { items: [] as ReservableProduct[] } };
+  const result = await call<{ items: any[] }>(`/admin/reservations/products?${new URLSearchParams({ q: term })}`);
+  if (!result.ok) return result;
+  return {
+    ok: true as const,
+    data: {
+      items: (result.data.items || []).map((item): ReservableProduct => ({
+        id: String(item.id),
+        title: String(item.title || ""),
+        sku: String(item.sku || ""),
+        status: String(item.status || ""),
+        price: Number(item.price || 0),
+        reserved: item.reserved === true,
       })),
     },
   };

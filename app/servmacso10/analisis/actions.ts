@@ -64,6 +64,10 @@ export async function salesChannelsAction(from: string, to: string, owner: strin
 export async function salesStockAction(owner: string) {
   return call<SalesStock>(`/admin/analytics/sales/stock?${qs({owner})}`);
 }
+/** Visitas a los productos del vendedor externo de la sesión (el dueño sale del token). */
+export async function sellerTrafficAction(from: string, to: string) {
+  return call<any>(`/admin/analytics/seller/traffic?${qs({ from, to })}`);
+}
 export async function sellersAction(from: string, to: string) {
   return call<Sellers>(`/admin/analytics/sellers?${qs({from,to})}`);
 }

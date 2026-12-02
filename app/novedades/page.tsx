@@ -94,7 +94,7 @@ export default async function NovedadesPage() {
                     {specLines.length > 0 && <div className="mt-2 space-y-1 text-xs font-medium leading-5 text-[color:var(--foreground-soft)]">{specLines.map((line) => <div key={line}>{line}</div>)}</div>}
                     {aestheticLabel && <div className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900">{aestheticLabel}</div>}
                     <PriceWithIgv price={Number(price)} compareAt={compareAt} wrapperClassName="mt-3" />
-                    <div className="mt-3"><WhatsAppProductLink title={title} slug={row.slug} sku={row.product?.sku || row.staged?.sku} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
+                    <div className="mt-3"><WhatsAppProductLink seller={row.seller || null} title={title} slug={row.slug} sku={row.product?.sku || row.staged?.sku} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
                   </article>
                 );
               })

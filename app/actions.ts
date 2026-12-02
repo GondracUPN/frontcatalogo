@@ -59,7 +59,8 @@ export async function getSessionUser() {
   const token = cookieStore.get("token")?.value;
   if (!token) return null;
   try {
-    const me = await apiFetch<{ sub: number; username: string; role: string; canViewServiceInventory: boolean }>(
+    // sellerKind: admin | affiliated (ve el inventario de Macsomenos) | external (dueño de su inventario) | team (equipo de un externo).
+    const me = await apiFetch<{ sub: number; username: string; role: string; canViewServiceInventory: boolean; parentUserId?: number | null; sellerKind?: "admin" | "affiliated" | "external" | "team" | "other" }>(
       "/auth/me",
       { headers: { Authorization: `Bearer ${token}` } }
     );
@@ -202,9 +203,6 @@ export async function listStaged(params: {
   status?: string;
   page?: number;
   pageSize?: number | "all";
-  pawnMode?: "sync" | "saved";
-  soloTiendasPawn?: boolean;
-  savedPawnOnly?: boolean;
 } = {}) {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
@@ -214,9 +212,6 @@ export async function listStaged(params: {
       status: params.status || "",
       page: String(params.page || 1),
       pageSize: String(params.pageSize || 20),
-      pawnMode: params.pawnMode || "",
-      soloTiendasPawn: params.soloTiendasPawn ? "1" : "",
-      savedPawnOnly: params.savedPawnOnly ? "1" : "",
     }).filter(([, v]) => String(v)) as any
   ).toString();
   return apiFetch<{ items: any[]; total: number }>(`/admin/staged${qs ? `?${qs}` : ""}`, {
@@ -289,11 +284,12 @@ export async function deleteStaged(id: string) {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
   if (!token) redirect("/servmacso10?next=/servmacso10/servicios");
-  await apiFetch(`/admin/staged/${id}/delete`, {
+  // requested = no se borró: se envió una solicitud al admin (o al vendedor dueño) para aprobarla.
+  const result = await apiFetch<{ ok: boolean; requested?: boolean; alreadyRequested?: boolean; approver?: "admin" | "seller" }>(`/admin/staged/${id}/delete`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
-  return { ok: true };
+  return { ok: true, requested: Boolean(result?.requested), alreadyRequested: Boolean(result?.alreadyRequested), approver: result?.approver };
 }
 
 export async function publishStaged(id: string, data: { slug?: string; mergeStagedIds?: string[]; mergeStagedSkus?: string[] }) {
@@ -474,6 +470,8 @@ export async function getHomeCatalog() {
     items: Array<{
       id: string;
       product_id?: string;
+      /** Vendedor externo del producto (null = Macsomenos). */
+      seller?: { whatsapp: string; message?: string | null; pickup?: string | null } | null;
       sku?: string;
       slug: string;
       category: string | null;
@@ -564,12 +562,12 @@ export async function unpublishProduct(productId: string) {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
   if (!token) redirect("/servmacso10?next=/servmacso10/servicios");
-  await apiFetch(`/admin/public/${productId}/unpublish`, {
+  const result = await apiFetch<{ ok: boolean; requested?: boolean; alreadyRequested?: boolean; approver?: "admin" | "seller" }>(`/admin/public/${productId}/unpublish`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
-  revalidateTag("catalog-products");
-  return { ok: true };
+  if (!result?.requested) revalidateTag("catalog-products");
+  return { ok: true, requested: Boolean(result?.requested), alreadyRequested: Boolean(result?.alreadyRequested), approver: result?.approver };
 }
 
 // ----- Admin: reemplazar preventa publicada con producto real de inventario -----
@@ -878,13 +876,14 @@ export async function getAccessoryCompatibleModels() {
   }
 }
 
-export type SalePlaceOptions = { fixed: string[]; frequent: Array<{ name: string; count: number }> };
+/** warehouse=false: vendedor externo, sin Almacén ni lugares fijos de Macsomenos (escribe dónde vendió). */
+export type SalePlaceOptions = { fixed: string[]; warehouse?: boolean; frequent: Array<{ name: string; count: number }> };
 
-/** Opciones del selector «Lugar de venta». Si falla, el selector sigue con Almacén, Delivery, Shalom y Otro lado. */
+/** Opciones del selector «Lugar de venta». Si falla, queda solo el texto libre (nunca Almacén para una tienda). */
 export async function listSalePlaces(): Promise<SalePlaceOptions> {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
-  const fallback = { fixed: ["Delivery", "Shalom"], frequent: [] };
+  const fallback: SalePlaceOptions = { fixed: [], warehouse: false, frequent: [] };
   if (!token) return fallback;
   try {
     return await apiFetch<SalePlaceOptions>(`/admin/sale-places`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });

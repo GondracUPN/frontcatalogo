@@ -1,4 +1,5 @@
 import type { AccessoryPack } from "@/lib/accessories";
+import type { SellerContact } from "@/lib/store-config";
 import { formatSoles, withIgv } from "@/lib/catalog-price";
 import Image from "next/image";
 import Link from "next/link";
@@ -33,6 +34,8 @@ export const CATALOG_CARD_IMAGE_SIZES = "(min-width: 1280px) 300px, (min-width: 
 
 export type CatalogCardData = {
   accessoryPack?: AccessoryPack | null;
+  /** WhatsApp del vendedor externo del producto (null = Macsomenos). */
+  seller?: SellerContact | null;
   slug: string;
   sku?: string;
   productId?: string;

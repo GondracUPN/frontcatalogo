@@ -14,12 +14,13 @@ export function salePlaceKey(value: unknown) {
     .trim();
 }
 
-const FALLBACK: SalePlaceOptions = { fixed: ["Delivery", "Shalom"], frequent: [] };
-let cached: Promise<SalePlaceOptions> | null = null;
+// Si no se pueden cargar las opciones: solo texto libre (una tienda nunca debe ver Almacén).
+const FALLBACK: SalePlaceOptions = { fixed: [], warehouse: false, frequent: [] };
 
+// Sin caché entre aperturas: las opciones dependen de la cuenta (Macsomenos o vendedor externo)
+// y una caché de módulo sobreviviría a un cambio de sesión en la misma pestaña.
 function loadOptions() {
-  if (!cached) cached = listSalePlaces().catch(() => FALLBACK);
-  return cached;
+  return listSalePlaces().catch(() => FALLBACK);
 }
 
 type Props = {
@@ -39,25 +40,29 @@ type Props = {
  * Selector «Lugar de venta»: Almacén, Delivery, Shalom, los lugares con más
  * de 10 ventas y «Otro lado» (texto libre). Se guarda como antes:
  * almacen, o bien otro + nombre del lugar.
+ * Vendedor externo (warehouse=false): se escribe dónde se vendió; sus lugares
+ * con más de 10 ventas aparecen como opciones rápidas.
  */
 export default function SalePlaceField({ placeType, location, onChange, emptyLabel = "-", otherLabel = "Otro lado", selectClassName, inputClassName, labelClassName, placeholder = "Ej: Miraflores, Jockey Plaza...", disabled }: Props) {
-  const [options, setOptions] = React.useState<SalePlaceOptions>(FALLBACK);
+  const [options, setOptions] = React.useState<SalePlaceOptions | null>(null);
   const [custom, setCustom] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
     loadOptions().then((value) => { if (alive) setOptions(value); });
     return () => { alive = false; };
   }, []);
+  const loaded = options || FALLBACK;
+  const freeText = options?.warehouse === false;
 
   const named = React.useMemo(() => {
     const seen = new Set<string>();
-    return [...options.fixed, ...options.frequent.map((place) => place.name)].filter((name) => {
+    return [...loaded.fixed, ...loaded.frequent.map((place) => place.name)].filter((name) => {
       const key = salePlaceKey(name);
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  }, [options]);
+  }, [loaded]);
 
   const preset = placeType === "otro" && !custom ? named.find((name) => salePlaceKey(name) === salePlaceKey(location)) : undefined;
   const value = placeType === "almacen" ? "almacen" : preset ? `place:${preset}` : placeType === "otro" ? "otro" : "";
@@ -75,11 +80,29 @@ export default function SalePlaceField({ placeType, location, onChange, emptyLab
     }
   };
 
+  if (!options) {
+    return <select disabled className={selectClassName}><option>Cargando…</option></select>;
+  }
+
+  // Vendedor externo sin lugares frecuentes todavía: solo el texto de dónde se vendió.
+  if (freeText && !named.length) {
+    return (
+      <input
+        value={placeType === "otro" ? location : ""}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value.trim() ? "otro" : "", e.target.value)}
+        className={inputClassName}
+        placeholder={placeholder}
+        aria-label="Lugar de venta"
+      />
+    );
+  }
+
   return (
     <>
       <select value={value} disabled={disabled} onChange={(e) => select(e.target.value)} className={selectClassName}>
         <option value="">{emptyLabel}</option>
-        <option value="almacen">Almacén</option>
+        {!freeText && <option value="almacen">Almacén</option>}
         {named.map((name) => <option key={name} value={`place:${name}`}>{name}</option>)}
         <option value="otro">{otherLabel}</option>
       </select>

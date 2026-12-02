@@ -8,6 +8,10 @@ import PromotionsButton from "./PromotionsButton";
 import ContactAlertsPanel from "./ContactAlertsPanel";
 import SoldProductsPanel from "./SoldProductsPanel";
 import ButtonClickFeedback from "./ButtonClickFeedback";
+import QuickAccessButton from "./QuickAccessButton";
+import SellerSettingsButton from "./SellerSettingsButton";
+import DeleteRequestsPanel from "./DeleteRequestsPanel";
+import { getSellerSkuPrefixAction } from "./seller-actions";
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -23,6 +27,12 @@ export default async function ServiciosPage({ searchParams }: { searchParams: Pr
   const me = await getSessionUser();
   if (!me || !["admin", "vendedor"].includes(String(me.role).toLowerCase())) redirect("/servmacso10?next=/servmacso10/servicios");
   const isAdmin = String(me.role).toLowerCase() === "admin";
+  // external: vendedor no afiliado, dueño de su inventario; team: cuenta de su equipo; affiliated: trabaja con el inventario de Macsomenos.
+  const kind = me.sellerKind || (isAdmin ? "admin" : me.canViewServiceInventory ? "affiliated" : me.parentUserId ? "team" : "external");
+  const isExternal = kind === "external";
+  // Solo el admin y el vendedor externo dueño eliminan directamente; los demás envían una solicitud.
+  const deleteMode = isAdmin || isExternal ? "direct" : "request";
+  const skuPrefix = isExternal || kind === "team" ? await getSellerSkuPrefixAction() : "";
   const [{ items }, { items: published }] = await Promise.all([
     listStaged({ pageSize: "all" }),
     listAdminCatalog().catch(() => ({ items: [] as any[] })),
@@ -43,11 +53,12 @@ export default async function ServiciosPage({ searchParams }: { searchParams: Pr
         </div>
         <nav aria-label="Accesos del panel" className="panel-actions">
           {isAdmin && <AdminToolbar />}
-          <PreventaManualButton independent={!isAdmin && !me.canViewServiceInventory} />
-          <a href="/servmacso10/accesorios" className="rounded bg-blue-600 px-4 py-2 text-white">Accesorios</a>
+          <PreventaManualButton independent={!isAdmin && !me.canViewServiceInventory} skuPrefix={skuPrefix} />
+          <QuickAccessButton />
           <PromotionsButton isAdmin={isAdmin} />
           <a href="/servmacso10/solicitudes" className="bg-[#0071e3] hover:bg-[#0a84ff] text-white rounded px-4 py-2">Solicitudes</a>
-          {<a href="/servmacso10/analisis" className="bg-[#0071e3] hover:bg-[#0a84ff] text-white rounded px-4 py-2">{isAdmin ? "Análisis" : "Mis ventas"}</a>}
+          {isExternal && <SellerSettingsButton />}
+          {(isAdmin || isExternal || kind === "team") && <a href="/servmacso10/analisis" className="bg-[#0071e3] hover:bg-[#0a84ff] text-white rounded px-4 py-2">Análisis</a>}
           {isAdmin && <a href="/servmacso10/contenidos" className="bg-gray-900 hover:bg-black text-white rounded px-4 py-2">Configurar contenidos</a>}
           {isAdmin && <a href="/servmacso10/apariencia" className="bg-gray-900 hover:bg-black text-white rounded px-4 py-2">Apariencia</a>}
           <form action={logoutAction}>
@@ -56,6 +67,8 @@ export default async function ServiciosPage({ searchParams }: { searchParams: Pr
           </form>
         </nav>
       </div>
+
+      {(isAdmin || isExternal) && <DeleteRequestsPanel />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         <SoldProductsPanel initialSales={[]} isAdmin={isAdmin} initialOwner={isAdmin ? requestedOwner : undefined} />
@@ -66,7 +79,8 @@ export default async function ServiciosPage({ searchParams }: { searchParams: Pr
         inventoryItems={items}
         catalogItems={published}
         sealedPresets={sealedPresets}
-        canDelete={isAdmin}
+        canDelete
+        deleteMode={deleteMode}
       />
     </div>
   );

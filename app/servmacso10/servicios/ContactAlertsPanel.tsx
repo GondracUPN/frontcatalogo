@@ -205,7 +205,7 @@ export default function ContactAlertsPanel({ initialItems }: { initialItems: Con
   const [purchaseClient, setPurchaseClient] = React.useState<PossibleClient | null>(null);
   const [editClient, setEditClient] = React.useState<PossibleClient | null>(null);
   const [editDraft, setEditDraft] = React.useState<Record<string, string>>({});
-  const [customerKind, setCustomerKind] = React.useState<"tranquilo" | "regateador">("tranquilo");
+  const [customerKind, setCustomerKind] = React.useState<"tranquilo" | "medio" | "regateador">("tranquilo");
   const [salePlaceType, setSalePlaceType] = React.useState<"" | "almacen" | "otro">("");
   const [saleLocation, setSaleLocation] = React.useState("");
   const [purchasePhotoUrl, setPurchasePhotoUrl] = React.useState<string | null>(null);
@@ -608,6 +608,7 @@ export default function ContactAlertsPanel({ initialItems }: { initialItems: Con
                 <select value={editDraft.customerKind || ""} onChange={(e) => setEditDraft({ ...editDraft, customerKind: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 bg-white">
                   <option value="">Sin registrar</option>
                   <option value="tranquilo">Tranquilo</option>
+                  <option value="medio">Medio</option>
                   <option value="regateador">Regateador</option>
                 </select>
               </div>
@@ -657,6 +658,7 @@ export default function ContactAlertsPanel({ initialItems }: { initialItems: Con
                 <label className="block text-sm font-medium text-gray-700">Tipo de cliente</label>
                 <select value={customerKind} onChange={(e) => setCustomerKind(e.target.value as any)} className="mt-1 w-full rounded border px-3 py-2">
                   <option value="tranquilo">Tranquilo</option>
+                  <option value="medio">Medio</option>
                   <option value="regateador">Regateador</option>
                 </select>
               </div>

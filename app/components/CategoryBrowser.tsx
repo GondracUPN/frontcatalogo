@@ -808,6 +808,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
                       slug,
                       accessoryPack: getAccessoryPack(row),
                       productId: row.product?.id || row.product_id,
+                      seller: row.seller || null,
                       sku: row.product?.sku || row.staged?.sku || item.notes?.manualSku || item.notes?.sourceSku,
                       title: row.product?.title || row.staged?.title || slug,
                       image: (row.images && row.images[0]) || row.staged?.images?.[0] || "/placeholder.svg",

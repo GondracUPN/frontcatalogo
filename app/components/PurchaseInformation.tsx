@@ -1,17 +1,26 @@
 import Link from "next/link";
 import { CONDITION_INFO } from "@/lib/catalog-display";
+import type { SellerContact } from "@/lib/store-config";
 import { DELIVERY_RULES, WAREHOUSE_MAP_URL, MACBOOK_INSPECTION, MACSOMENOS_WARRANTY, PAYMENT_METHODS, PURCHASE_STEPS, RETURNS_POLICY, warrantyExclusion } from "@/lib/help-content";
 
 type Props = {
   category?: string;
   hasAppleWarranty?: boolean;
   appleWarrantyLabel?: string;
+  /** Producto de otro vendedor: sin el recojo en el almacén de Macsomenos (solo su punto, si lo configuró). */
+  seller?: SellerContact | null;
 };
+
+const WAREHOUSE_RULE = DELIVERY_RULES[0];
 
 const DETAIL_CLASS = "rounded-[18px] border border-black/8 bg-white/75 px-4 py-3";
 const SUMMARY_CLASS = "cursor-pointer list-none pr-8 text-sm font-semibold text-[color:var(--foreground)] marker:hidden";
 
-export default function PurchaseInformation({ category = "", hasAppleWarranty = false, appleWarrantyLabel = "" }: Props) {
+export default function PurchaseInformation({ category = "", hasAppleWarranty = false, appleWarrantyLabel = "", seller = null }: Props) {
+  const pickup = String(seller?.pickup || "").trim();
+  const deliveryRules = seller
+    ? [...(pickup ? [{ label: "Recojo:", text: `gratis en ${pickup}.` }] : []), ...DELIVERY_RULES.filter((rule) => rule !== WAREHOUSE_RULE)]
+    : DELIVERY_RULES;
   return (
     <section aria-labelledby="purchase-clarity-title" className="rounded-[24px] border border-blue-100 bg-[linear-gradient(145deg,#f8fbff,#eef5ff)] p-4 sm:p-5">
       <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">Información antes de solicitar</div>
@@ -55,8 +64,8 @@ export default function PurchaseInformation({ category = "", hasAppleWarranty = 
         <details className={DETAIL_CLASS}>
           <summary className={SUMMARY_CLASS}>Entrega y recojo</summary>
           <div className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
-            {DELIVERY_RULES.map((rule) => <p key={rule.text}>{rule.label && <strong>{rule.label}</strong>} {rule.text}</p>)}
-            <p><a href={WAREHOUSE_MAP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline">Ver ubicación del almacén en Google Maps</a></p>
+            {deliveryRules.map((rule) => <p key={rule.text}>{rule.label && <strong>{rule.label}</strong>} {rule.text}</p>)}
+            {!seller && <p><a href={WAREHOUSE_MAP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline">Ver ubicación del almacén en Google Maps</a></p>}
           </div>
         </details>
 

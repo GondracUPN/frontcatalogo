@@ -4,6 +4,12 @@ import sharp from "sharp";
 
 const MAX_WATERMARK_SIDE = 2400;
 
+/**
+ * Marca de agua de las fotos de producto: muy tenue (6 %) para no tapar los detalles del equipo,
+ * pero aún visible si se mira la foto con atención. Se graba al subir la foto.
+ */
+export const PRODUCT_WATERMARK = { scale: 0.98, opacity: 0.06, logo: "product" } as const;
+
 export const ALLOWED_IMAGE_MIME =new Set(["image/jpeg", "image/jpg", "image/png", "image/avif", "image/webp"]);
 
 export const EXT_BY_MIME: Record<string, string> = {

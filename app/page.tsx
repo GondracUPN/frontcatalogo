@@ -75,6 +75,7 @@ function toUnit(row: HomeRow): StoreUnit {
     slug: row.slug,
     sku: row.sku,
     productId: row.product_id,
+    seller: row.seller || null,
     title: row.title,
     image: row.image,
     condition: row.condition,

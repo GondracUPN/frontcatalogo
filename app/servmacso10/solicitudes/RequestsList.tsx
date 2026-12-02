@@ -3,6 +3,7 @@
 import React from "react";
 import { changeRequestStatusAction, listRequestsAction, requestDetailAction } from "./actions";
 import type { AppointmentPrefill } from "./AppointmentsAgenda";
+import type { ReservationPrefill } from "./ReservationsPanel";
 import { formatDate, formatMoney, PAYMENT_METHODS, STATUS_LABELS, STATUS_TONES, whatsappLink } from "./status";
 
 const FILTERS: Array<{ value: string; label: string }> = [
@@ -23,7 +24,7 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONES[status] || "bg-gray-100"}`}>{STATUS_LABELS[status] || status}</span>;
 }
 
-export default function RequestsList({ initial, initialError, onSchedule }: { initial: { items: any[]; total: number; counts: Record<string, number> }; initialError: string; onSchedule?: (prefill: AppointmentPrefill) => void }) {
+export default function RequestsList({ initial, initialError, onSchedule, onReserve }: { initial: { items: any[]; total: number; counts: Record<string, number> }; initialError: string; onSchedule?: (prefill: AppointmentPrefill) => void; onReserve?: (prefill: ReservationPrefill) => void }) {
   const [data, setData] = React.useState(initial);
   const [status, setStatus] = React.useState("activas");
   const [query, setQuery] = React.useState("");
@@ -143,6 +144,7 @@ export default function RequestsList({ initial, initialError, onSchedule }: { in
           loading={detailLoading}
           onClose={() => setDetail(null)}
           onSchedule={onSchedule}
+          onReserve={onReserve}
           onChanged={(updated) => {
             setDetail(updated);
             void load();
@@ -153,7 +155,7 @@ export default function RequestsList({ initial, initialError, onSchedule }: { in
   );
 }
 
-function RequestDetail({ detail, loading, onClose, onChanged, onSchedule }: { detail: any; loading: boolean; onClose: () => void; onChanged: (updated: any) => void; onSchedule?: (prefill: AppointmentPrefill) => void }) {
+function RequestDetail({ detail, loading, onClose, onChanged, onSchedule, onReserve }: { detail: any; loading: boolean; onClose: () => void; onChanged: (updated: any) => void; onSchedule?: (prefill: AppointmentPrefill) => void; onReserve?: (prefill: ReservationPrefill) => void }) {
   const [target, setTarget] = React.useState("");
   const [note, setNote] = React.useState("");
   const [paymentMethod, setPaymentMethod] = React.useState("");
@@ -211,6 +213,15 @@ function RequestDetail({ detail, loading, onClose, onChanged, onSchedule }: { de
                     className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 font-semibold"
                   >
                     Agendar cita
+                  </button>
+                )}
+                {onReserve && (
+                  <button
+                    type="button"
+                    onClick={() => onReserve({ customerName: detail.customer_name, customerContact: String(detail.customer_phone || ""), productQuery: detail.items?.[0]?.sku || detail.items?.[0]?.title || "" })}
+                    className="inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 font-semibold"
+                  >
+                    Reservar
                   </button>
                 )}
               </div>

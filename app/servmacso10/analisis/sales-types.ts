@@ -12,6 +12,8 @@ export type SalesSummary = {
   conversion: Metric;
   exchangeRateCoverage: { sales: number; total: number };
   conversionDefinition: string;
+  /** Solo vendedores externos: ganancia con las ventas que tienen precio de costo. */
+  margin: { profit: Metric; cost: number; coverage: { sales: number; total: number } } | null;
   marginReason: string;
 };
 export type SalesTimeline = {

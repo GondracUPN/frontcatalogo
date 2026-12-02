@@ -4,8 +4,11 @@ import { conditionTone, formatRam } from "@/lib/catalog-display";
 import PriceWithIgv from "../PriceWithIgv";
 import WhatsAppProductLink from "../WhatsAppProductLink";
 import { formatStorageDisplay } from "@/lib/storage";
+import type { SellerContact } from "@/lib/store-config";
 
 export type StoreUnit = {
+  /** WhatsApp del vendedor externo del producto (null = Macsomenos). */
+  seller?: SellerContact | null;
   slug: string;
   sku?: string;
   productId?: string;
