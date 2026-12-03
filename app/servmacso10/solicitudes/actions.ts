@@ -104,13 +104,29 @@ export type Appointment = {
   product_id: string | null;
   product_title: string;
   sku: string | null;
-  scheduled_at: string;
+  /** null = "Próximas semanas": sin fecha hasta que el cliente la indique. */
+  scheduled_at: string | null;
   note: string | null;
   appointment_type?: AppointmentType | null;
   delivery_location?: string | null;
-  status: "scheduled" | "done" | "cancelled";
+  status: AppointmentStatus;
   source_request_id: string | null;
-  reminders: Record<"day_before" | "same_day", { state: string; dueAt?: string; reason?: string; lastError?: string | null }>;
+  // Vacío en citas "Próximas semanas" (sin fecha).
+  reminders: Partial<Record<"day_before" | "same_day", { state: string; dueAt?: string; reason?: string; lastError?: string | null }>>;
+};
+
+export type AppointmentOutcome = "purchased" | "no_purchase" | "no_response";
+/** "done" ("Realizada") es legado: solo se lee y se reclasifica a un resultado; ya no se asigna. */
+export type AppointmentStatus = "scheduled" | "cancelled" | AppointmentOutcome | "done";
+export type SettableAppointmentStatus = Exclude<AppointmentStatus, "done">;
+
+export type AppointmentSummary = {
+  withOutcome: number;
+  outcomes: Record<AppointmentOutcome, { count: number; percent: number }>;
+  conversionRate: number;
+  legacyDone: number;
+  scheduled: number;
+  cancelled: number;
 };
 
 export type AppointmentInput = {
@@ -119,7 +135,7 @@ export type AppointmentInput = {
   productId?: string | null;
   productTitle: string;
   sku?: string;
-  scheduledAt: string;
+  scheduledAt: string | null;
   note?: string;
   appointmentType?: AppointmentType;
   deliveryLocation?: string;
@@ -142,8 +158,13 @@ export async function saveAppointmentAction(id: string | null, body: Partial<App
   });
 }
 
-export async function changeAppointmentStatusAction(id: string, status: "scheduled" | "done" | "cancelled") {
+export async function changeAppointmentStatusAction(id: string, status: SettableAppointmentStatus) {
   return call<Appointment>(`/admin/appointments/${enc(id)}/status`, { method: "POST", body: JSON.stringify({ status }) });
+}
+
+/** Conteo y porcentaje de cada resultado de cita (conversión cita → venta). */
+export async function appointmentSummaryAction() {
+  return call<AppointmentSummary>("/admin/appointments/summary");
 }
 
 export type AppointmentProduct = { id: string; title: string; sku: string; status: string; catalogProductId: string | null };
