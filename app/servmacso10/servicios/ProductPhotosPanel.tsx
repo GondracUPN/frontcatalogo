@@ -1,12 +1,47 @@
 "use client";
 import React from "react";
+import { savedPhotoPreview } from "./photoPreview";
 
-export default function ProductPhotosPanel({ images, setImages, onEdit, onAddFiles, editorModal, disabled = false, uploading = false }: {
+function PanelPhoto({ url, previews, className }: { url: string; previews: Record<string, string>; className: string }) {
+  const src = previews[url] || (url.startsWith("blob:") ? "" : savedPhotoPreview(url));
+  if (!src) return <div className="flex h-full w-full animate-pulse items-center justify-center bg-gray-100 text-xs text-gray-500">Preparando…</div>;
+  return (
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      decoding="async"
+      className={className}
+      onError={(e) => { if (e.currentTarget.getAttribute("src") !== url) e.currentTarget.src = url; }}
+    />
+  );
+}
+
+export default function ProductPhotosPanel({ images, setImages, onEdit, onAddFiles, editorModal, previews = {}, disabled = false, uploading = false }: {
   images: string[]; setImages: React.Dispatch<React.SetStateAction<string[]>>;
   onEdit: (url: string) => void; onAddFiles: (files: FileList | null) => void;
-  editorModal: React.ReactNode; disabled?: boolean; uploading?: boolean;
+  editorModal: React.ReactNode; previews?: Record<string, string>; disabled?: boolean; uploading?: boolean;
 }) {
   const [dragImageIndex, setDragImageIndex] = React.useState<number | null>(null);
+  const dragFrom = React.useRef<number | null>(null);
+  const endDrag = () => { dragFrom.current = null; setDragImageIndex(null); };
+  // Soltar en los huecos también cuenta: se usa la foto más cercana al puntero.
+  const tileAt = (grid: HTMLElement, x: number, y: number) => {
+    let best = -1, bestDistance = Infinity;
+    Array.from(grid.children).forEach((tile, index) => {
+      const r = tile.getBoundingClientRect();
+      const distance = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+      if (distance < bestDistance) { best = index; bestDistance = distance; }
+    });
+    return best;
+  };
+  // La clave sigue a la foto (no a su posición) para no recargarla al reordenar.
+  const seen = new Map<string, number>();
+  const photoKey = (url: string) => {
+    const count = seen.get(url) || 0;
+    seen.set(url, count + 1);
+    return count ? `${url}#${count}` : url;
+  };
   const moveImage = (from: number, to: number) => {
     if (disabled || !Number.isInteger(from) || from === to || from < 0 || to < 0) return;
     setImages((arr) => {
@@ -21,40 +56,45 @@ export default function ProductPhotosPanel({ images, setImages, onEdit, onAddFil
       {images.length > 0 && (
         <div className="mb-3 overflow-hidden rounded-xl border-2 border-emerald-500 bg-emerald-50">
           <div className="relative aspect-[4/3] bg-white">
-            <img src={images[0]} alt="" className="h-full w-full object-contain" />
+            <PanelPhoto key={images[0]} url={images[0]} previews={previews} className="h-full w-full object-contain" />
             <div className="absolute left-2 top-2 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white shadow">
               Portada
             </div>
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 mb-2">
+      <div
+        className="grid grid-cols-2 gap-2 sm:grid-cols-3 mb-2"
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = dragFrom.current === null ? "copy" : "move";
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const from = dragFrom.current;
+          endDrag();
+          if (from !== null) moveImage(from, tileAt(e.currentTarget, e.clientX, e.clientY));
+          else if (!disabled && e.dataTransfer.files.length) onAddFiles(e.dataTransfer.files);
+        }}
+      >
         {images.map((u, i) => (
           <div
-            key={`${u}-${i}`}
+            key={photoKey(u)}
             draggable={!disabled}
             onDragStart={(e) => {
-              setDragImageIndex(i);
+              dragFrom.current = i;
+              // Chrome puede cancelar el arrastre si el elemento cambia dentro de dragstart.
+              requestAnimationFrame(() => { if (dragFrom.current === i) setDragImageIndex(i); });
               e.dataTransfer.effectAllowed = "move";
               e.dataTransfer.setData("text/plain", String(i));
             }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const from = dragImageIndex ?? Number(e.dataTransfer.getData("text/plain"));
-              moveImage(from, i);
-              setDragImageIndex(null);
-            }}
-            onDragEnd={() => setDragImageIndex(null)}
+            onDragEnd={endDrag}
             className={`cursor-grab overflow-hidden rounded-xl border bg-white active:cursor-grabbing ${
               dragImageIndex === i ? "scale-[0.98] opacity-55" : ""
             } ${i === 0 ? "border-emerald-500 ring-2 ring-emerald-100" : "border-gray-200"}`}
           >
             <div className="relative aspect-square bg-gray-50">
-              <img src={u} alt="" className="h-full w-full object-cover" />
+              <PanelPhoto url={u} previews={previews} className="h-full w-full object-cover" />
               <div className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${i === 0 ? "bg-emerald-600 text-white" : "bg-white/90 text-gray-700"}`}>
                 {i === 0 ? "Portada" : `Foto ${i + 1}`}
               </div>

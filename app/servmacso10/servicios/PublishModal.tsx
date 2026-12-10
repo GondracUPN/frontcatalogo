@@ -1,6 +1,7 @@
 ﻿"use client";
 import { copyTextToClipboard, fetchImageForZip, createZipBlob, downloadBlob } from "./product-publish-media";
 import ProductPhotosPanel from "./ProductPhotosPanel";
+import { savedPhotoPreview } from "./photoPreview";
 import ServicesAccessoriesEditor from "./ServicesAccessoriesEditor";
 import CompatibleModelsField, { type CompatibleModelsValue } from "./CompatibleModelsField";
 import { cleanCompatibleModels, effectiveCompatibleModels, hasManualCompatibleModels } from "@/lib/accessory-compatibility";
@@ -1592,7 +1593,7 @@ export default function PublishModal({
     }
   };
 
-  const mainPhotosPanel = <ProductPhotosPanel images={images} setImages={setImages} onEdit={photoEditor.edit} onAddFiles={addFiles} editorModal={photoEditor.modal} disabled={uploadingPhotos || saving} uploading={uploadingPhotos} />;
+  const mainPhotosPanel = <ProductPhotosPanel images={images} setImages={setImages} onEdit={photoEditor.edit} onAddFiles={addFiles} editorModal={photoEditor.modal} previews={photoEditor.previews} disabled={uploadingPhotos || saving} uploading={uploadingPhotos} />;
 
 
   return (
@@ -1806,7 +1807,7 @@ export default function PublishModal({
                       {detailImages.map((u, i) => (
                         <div key={`${u}-${i}`} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                           <div className="relative aspect-square bg-gray-50">
-                            <img src={u} alt="" className="h-full w-full object-cover" />
+                            <img src={savedPhotoPreview(u)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={(e) => { if (e.currentTarget.getAttribute("src") !== u) e.currentTarget.src = u; }} />
                             <div className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
                               Detalle {i + 1}
                             </div>

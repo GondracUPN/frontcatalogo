@@ -1,6 +1,7 @@
 "use client";
 import React from "react";
 import dynamic from "next/dynamic";
+import { createLocalPreview } from "./photoPreview";
 import { mapInOrder } from "./uploadProductImage";
 
 const PhotoEditor = dynamic(() => import("./PhotoEditor"), { ssr: false });
@@ -20,13 +21,32 @@ export function useProductPhotoEditor(
     urls = React.useRef(new Set<string>());
   const uploaded = React.useRef(new Map<string, string>());
   const [editing, setEditing] = React.useState<string | null>(null);
-  React.useEffect(
-    () => () => {
+  // URL local -> miniatura. El original queda en `pending` para editar y subir.
+  const [previews, setPreviews] = React.useState<Record<string, string>>({});
+  const previewQueue = React.useRef<Promise<void>>(Promise.resolve());
+  const mounted = React.useRef(true);
+  // De una en una: decodificar varias fotos 4K a la vez agota la memoria.
+  const queuePreview = (url: string, file: File) => {
+    previewQueue.current = previewQueue.current.then(async () => {
+      if (!mounted.current || pending.current.get(url) !== file) return;
+      const blob = await createLocalPreview(file).catch(() => null);
+      if (!mounted.current || pending.current.get(url) !== file) return;
+      let preview = url;
+      if (blob) {
+        preview = URL.createObjectURL(blob);
+        urls.current.add(preview);
+      }
+      setPreviews((prev) => ({ ...prev, [url]: preview }));
+    });
+  };
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       urls.current.forEach((url) => URL.revokeObjectURL(url));
       pending.current.clear();
-    },
-    [],
-  );
+    };
+  }, []);
   const addFiles = (files: FileList | null) => {
     if (!files?.length) return;
     const inputs = Array.from(files);
@@ -43,6 +63,7 @@ export function useProductPhotoEditor(
       return url;
     });
     setImages((prev) => [...prev, ...added]);
+    added.forEach((url, index) => queuePreview(url, inputs[index]));
   };
   // Sube en paralelo (máx. 3) y conserva el orden: la primera es la portada.
   const resolveImages = () =>
@@ -64,6 +85,7 @@ export function useProductPhotoEditor(
           const url = URL.createObjectURL(file);
           urls.current.add(url);
           pending.current.set(url, file);
+          queuePreview(url, file);
           setImages((prev) => prev.map((u) => (u === editing ? url : u)));
           pending.current.delete(editing);
           URL.revokeObjectURL(editing);
@@ -100,5 +122,5 @@ export function useProductPhotoEditor(
       }}
     />
   ) : null;
-  return { addFiles, resolveImages, edit: setEditing, modal };
+  return { addFiles, resolveImages, edit: setEditing, modal, previews };
 }
