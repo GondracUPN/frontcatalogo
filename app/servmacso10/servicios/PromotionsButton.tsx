@@ -2,15 +2,17 @@
 
 import React from "react";
 import { accessorySku, isAccessory } from "@/lib/accessories";
-import { listAdminCatalog, updatePromotionAction } from "../../actions";
+import { generateMarketplaceData, type MarketplaceProduct } from "@/lib/marketplace";
+import { listAdminCatalog, prepareMarketplaceBridge, updatePromotionAction } from "../../actions";
 
 type Row = {
   id: string;
+  category?: string;
   product_id?: string;
   slug?: string | null;
   images?: string[];
-  product?: { id?: string; title?: string; sku?: string; sale_type?: string; price?: string | number; discount?: number | string | null; final_price?: string | number | null };
-  staged?: { title?: string; sku?: string; sale_type?: string; images?: string[]; notes?: string | Record<string, unknown> | null };
+  product?: { id?: string; title?: string; sku?: string; sale_type?: string; price?: string | number; discount?: number | string | null; final_price?: string | number | null; product_condition?: string };
+  staged?: { title?: string; sku?: string; sale_type?: string; images?: string[]; notes?: string | Record<string, unknown> | null; [key: string]: any };
 };
 
 type Mode = "percent" | "amount";
@@ -201,6 +203,44 @@ function PromotionRow({
   const [finalText, setFinalText] = React.useState(isNew ? "" : now.final ? now.final.toFixed(2) : "");
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [sending, setSending] = React.useState(false);
+  const [sendMessage, setSendMessage] = React.useState<{ ok: boolean; text: string } | null>(null);
+
+  // Igual que «Enviar a Marketplace» del catálogo, pero con el precio de la promoción:
+  // el publicador de Tampermonkey lo usa en «Cambiar precio (edición)» y agrega las etiquetas que falten.
+  const sendToMarketplace = async () => {
+    if (sending) return;
+    setSending(true);
+    setSendMessage(null);
+    try {
+      const staged = row.staged || {};
+      const product: MarketplaceProduct = {
+        ...staged,
+        category: staged.category || row.category,
+        title: row.product?.title || staged.title || row.slug || "",
+        sku: row.product?.sku || staged.sku || "",
+        price: row.product?.price || staged.price || 0,
+        final_price: now.final,
+        product_condition: staged.product_condition || row.product?.product_condition,
+        notes: staged.notes,
+        images: row.images?.length ? row.images : staged.images || [],
+      };
+      const data = generateMarketplaceData(product);
+      const result = await prepareMarketplaceBridge({
+        ...data,
+        images: data.images.map((url) => {
+          try { return new URL(url, window.location.origin).href; }
+          catch { return url; }
+        }),
+      });
+      if (!result.ok) throw new Error(result.message);
+      setSendMessage({ ok: true, text: `Enviado a Market: precio S/ ${data.precio} y ${data.etiquetas.length} etiquetas. En Facebook abre la edición de la publicación y pulsa «Cambiar precio (edición)».` });
+    } catch (sendError) {
+      setSendMessage({ ok: false, text: sendError instanceof Error ? sendError.message : "No se pudo enviar a Market" });
+    } finally {
+      setSending(false);
+    }
+  };
 
   const base = now.base;
   const discount = Number(discountText);
@@ -264,11 +304,19 @@ function PromotionRow({
           {isNew && <p className="mt-1 text-sm text-gray-700">Precio base: <strong>{formatMoney(base)}</strong> sin IGV</p>}
         </div>
         {!isNew && (
-          <button type="button" onClick={onEdit} className="min-h-10 shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50">
-            {editing ? "Cerrar" : "Editar"}
-          </button>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={onEdit} className="min-h-10 rounded-lg border border-gray-300 px-3 text-sm font-medium hover:bg-gray-50">
+              {editing ? "Cerrar" : "Editar"}
+            </button>
+            <button type="button" disabled={sending} onClick={sendToMarketplace} className="min-h-10 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+              {sending ? "Enviando…" : "Enviar a Market"}
+            </button>
+          </div>
         )}
       </div>
+      {sendMessage && (
+        <p role="status" className={`mt-2 rounded-lg px-3 py-2 text-sm ${sendMessage.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{sendMessage.text}</p>
+      )}
 
       {editing && (
         <form
