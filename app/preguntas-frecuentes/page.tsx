@@ -1,26 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import FaqBrowser from "./FaqBrowser";
-import { FAQ_ITEMS, FAQ_TOPICS, WAREHOUSE_ADDRESS } from "@/lib/help-content";
+import { FAQ_TOPICS, WAREHOUSE_ADDRESS, faqItemsFor } from "@/lib/help-content";
+import { getExperienceFlags } from "@/lib/experience.server";
 import { whatsappUrl } from "@/lib/store-config";
 
-export const metadata: Metadata = {
-  title: "Preguntas frecuentes",
-  description: "Cómo comprar en Macsomenos: estado de los equipos, batería, garantía, precios con IGV, métodos de pago y entregas en Lima.",
-  alternates: { canonical: "/preguntas-frecuentes" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const flags = await getExperienceFlags();
+  if (flags.delivery) {
+    return {
+      title: { absolute: "Cómo comprar equipos Apple en Perú y recibir tu pedido | MACSOMENOS" },
+      description: "Resuelve dudas sobre precio con IGV, batería, garantía, recojo en Surco, contraentrega en Lima y envíos por Shalom a otros departamentos.",
+      alternates: { canonical: "/preguntas-frecuentes" },
+    };
+  }
+  return {
+    title: "Preguntas frecuentes",
+    description: "Cómo comprar en Macsomenos: estado de los equipos, batería, garantía, precios con IGV, métodos de pago y entregas en Lima.",
+    alternates: { canonical: "/preguntas-frecuentes" },
+  };
+}
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQ_ITEMS.map((item) => ({
-    "@type": "Question",
-    name: item.question,
-    acceptedAnswer: { "@type": "Answer", text: item.answer.join(" ") },
-  })),
-};
-
-export default function PreguntasFrecuentesPage() {
+export default async function PreguntasFrecuentesPage() {
+  const flags = await getExperienceFlags();
+  // El marcado FAQPage usa exactamente las preguntas visibles.
+  const items = faqItemsFor(flags);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer.join(" ") },
+    })),
+  };
   const whatsapp = whatsappUrl("Hola Macsomenos, tengo una consulta antes de comprar.");
   return (
     <div className="px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
@@ -39,7 +52,7 @@ export default function PreguntasFrecuentesPage() {
         </header>
 
         <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">
-          <FaqBrowser items={FAQ_ITEMS} topics={FAQ_TOPICS} />
+          <FaqBrowser items={items} topics={FAQ_TOPICS} />
 
           <aside aria-labelledby="faq-help-title" className="lg:sticky lg:top-24 lg:self-start">
             <div className="rounded-[24px] bg-[color:var(--foreground)] p-7 text-white">

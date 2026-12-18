@@ -213,3 +213,76 @@ export const FAQ_ITEMS: FaqItem[] = [
 
 /** Preguntas que se muestran en la portada, en este orden. */
 export const HOME_FAQ_IDS = ["como-comprar", "fotos-reales", "igv", "pagos", "recojo", "entregas", "garantia-macsomenos"] as const;
+
+// ---------------------------------------------------------------------------
+// «Experiencia de compra y SEO»: variantes que solo se usan con su interruptor.
+// Sin interruptores activos, todo lo anterior queda exactamente igual.
+
+type HelpFlags = { pricing?: boolean; delivery?: boolean };
+
+/** Condiciones de entrega oficiales (con «Información ampliada de entregas»). */
+export const DELIVERY_RULES_EXTENDED: { label?: string; text: string }[] = [
+  { label: "Recojo en almacén:", text: "gratis, en nuestro almacén de Jr. Ganimedes 245, Santiago de Surco, previa coordinación por WhatsApp." },
+  { label: "Delivery a domicilio en Lima:", text: "disponible bajo cotización. El costo depende de tu ubicación y se confirma antes. Pagas el equipo contraentrega, al recibirlo." },
+  { label: "Centros comerciales de Lima:", text: "entrega previa coordinación en puntos como Jockey Plaza y Mall del Sur. Pago contraentrega, sin adelanto. El costo de la entrega se confirma antes." },
+  { label: "Otros departamentos:", text: "envíos por Shalom con el pago total previo del equipo; no se realizan contraentrega. Coordinamos la agencia de destino y el costo del envío." },
+];
+
+export function deliveryRulesFor(flags: HelpFlags = {}) {
+  return flags.delivery ? DELIVERY_RULES_EXTENDED : DELIVERY_RULES;
+}
+
+const DELIVERY_FAQ: FaqItem[] = [
+  {
+    id: "recojo",
+    topic: "entrega",
+    question: "¿Puedo recoger mi compra en Surco?",
+    answer: ["Sí. El recojo es gratis en nuestro almacén de Jr. Ganimedes 245, Santiago de Surco, Lima. Coordina el horario por WhatsApp antes de venir."],
+    link: { href: WAREHOUSE_MAP_URL, label: "Ver ubicación en Google Maps" },
+  },
+  {
+    id: "domicilio-lima",
+    topic: "entrega",
+    question: "¿Hacen delivery a domicilio en Lima con pago contraentrega?",
+    answer: ["Sí, bajo cotización. Indícanos tu distrito y el equipo que te interesa: te confirmamos el costo del delivery antes de coordinar la entrega y pagas el equipo al recibirlo."],
+  },
+  {
+    id: "entregas",
+    topic: "entrega",
+    question: "¿Puedo recibirlo en un centro comercial de Lima?",
+    answer: ["Sí, previa coordinación, en puntos como Jockey Plaza o Mall del Sur. Pagas el equipo al recibirlo, sin adelanto. Te confirmamos antes el costo de la entrega."],
+  },
+  {
+    id: "otros-departamentos",
+    topic: "entrega",
+    question: "¿Envían a otros departamentos del Perú?",
+    answer: ["Sí, por Shalom. Debes pagar el total del equipo antes del despacho: estos envíos no son contraentrega. Indícanos tu ciudad y distrito para coordinar la agencia de destino y el costo del envío."],
+  },
+];
+
+const IGV_FAQ_PRICING: FaqItem = {
+  id: "igv",
+  topic: "precios",
+  question: "¿El precio incluye IGV?",
+  answer: [
+    "Sí. El importe principal de cada equipo es el total con IGV (18%). Debajo verás el precio sin IGV como dato informativo. La entrega con costo y la comisión por pago con tarjeta se confirman contigo antes del pago.",
+  ],
+};
+
+/** Preguntas frecuentes según las mejoras activas (el marcado FAQPage usa la misma lista). */
+export function faqItemsFor(flags: HelpFlags = {}): FaqItem[] {
+  let items = FAQ_ITEMS.map((item) => (flags.pricing && item.id === "igv" ? IGV_FAQ_PRICING : item));
+  if (flags.delivery) {
+    const firstDelivery = items.findIndex((item) => item.topic === "entrega");
+    const rest = items.filter((item) => item.topic !== "entrega");
+    items = [...rest.slice(0, firstDelivery), ...DELIVERY_FAQ, ...rest.slice(firstDelivery)];
+  }
+  return items;
+}
+
+/** Preguntas de la portada según las mejoras activas. */
+export function homeFaqIdsFor(flags: HelpFlags = {}): readonly string[] {
+  return flags.delivery
+    ? ["como-comprar", "fotos-reales", "igv", "recojo", "domicilio-lima", "otros-departamentos", "garantia-macsomenos"]
+    : HOME_FAQ_IDS;
+}

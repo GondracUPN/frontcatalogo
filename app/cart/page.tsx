@@ -9,6 +9,8 @@ import PriceWithIgv from "@/app/components/PriceWithIgv";
 import { catalogFacts, formatRam, publicSku, screenSizeLabel } from "@/lib/catalog-display";
 import { catalogPrice, formatSoles, roundSoles, totalWithIgv as totalWithIgvOf, withIgv } from "@/lib/catalog-price";
 import { useExperience } from "@/app/components/experience/ExperienceProvider";
+import DeliveryOptions from "@/app/components/DeliveryOptions";
+import { cartDeliveryQuoteMessage } from "@/lib/delivery-options";
 import { reportGoogleAdsConversion } from "@/lib/google-ads";
 import { trackCatalogEvent } from "@/lib/analytics";
 import {
@@ -309,7 +311,8 @@ export default function CartPage() {
   // Nueva presentación de precios: el total es la suma de los importes con IGV
   // que el cliente ve en cada equipo (sin desfases de un céntimo). Solo cambia
   // lo que se muestra; la solicitud enviada no se modifica.
-  const { pricing: igvFirst } = useExperience();
+  const { pricing: igvFirst, delivery: extendedDelivery } = useExperience();
+  const deliveryQuote = cartDeliveryQuoteMessage(items.map((row) => ({ title: String(row.product?.title || row.staged?.title || ""), sku: row.product?.sku || row.staged?.sku || null })));
   const totalWithIgv = igvFirst ? roundSoles(items.reduce((sum, row) => sum + totalWithIgvOf(rowTotal(row)), 0)) : withIgv(subtotal);
 
   const openContact = () => {
@@ -575,6 +578,7 @@ export default function CartPage() {
                 <p className="text-xs leading-5">La entrega y cualquier cargo según el medio de pago se confirman antes del pago. Esta solicitud no realiza un cobro.</p>
               </div>
             )}
+            {extendedDelivery && items.length > 0 && <DeliveryOptions className="mt-4" source="cart" message={deliveryQuote} />}
             <button
               disabled={!items.length || loading}
               onClick={openContact}
@@ -669,6 +673,12 @@ export default function CartPage() {
                 </label>
               )}
 
+              {extendedDelivery && !(deliveryOptions || []).some((option) => /domicilio|delivery/i.test(`${option.code || ""} ${option.name || ""}`)) && (
+                <p className="text-sm text-[color:var(--foreground-soft)]">
+                  ¿Prefieres delivery a domicilio en Lima? Es bajo cotización y pagas el equipo al recibirlo.{" "}
+                  <a href={whatsappUrl(deliveryQuote)} target="_blank" rel="noopener noreferrer" onClick={() => trackCatalogEvent("click_delivery_quote", { source: "cart" })} className="font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline">Cotizar domicilio por WhatsApp</a>
+                </p>
+              )}
               {!useConfiguredOptions && locationScope === "punto_medio" && <p className="text-sm text-[color:var(--foreground-soft)]">Pago contraentrega: no pagas ningún adelanto. Pagas el equipo al recibirlo. Coordinaremos el punto de encuentro y el costo de la entrega por WhatsApp según tu distrito.</p>}
               {!useConfiguredOptions && isShalom && <p className="rounded-[16px] border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-950">El envío por Shalom se realiza previo pago total del equipo. Coordinaremos la agencia de destino y el costo por WhatsApp.</p>}
 

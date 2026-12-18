@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CONDITION_INFO } from "@/lib/catalog-display";
 import type { SellerContact } from "@/lib/store-config";
-import { DELIVERY_RULES, WAREHOUSE_MAP_URL, MACBOOK_INSPECTION, MACSOMENOS_WARRANTY, PAYMENT_METHODS, PURCHASE_STEPS, RETURNS_POLICY, warrantyExclusion } from "@/lib/help-content";
+import { DELIVERY_RULES, DELIVERY_RULES_EXTENDED, WAREHOUSE_MAP_URL, MACBOOK_INSPECTION, MACSOMENOS_WARRANTY, PAYMENT_METHODS, PURCHASE_STEPS, RETURNS_POLICY, warrantyExclusion } from "@/lib/help-content";
 
 type Props = {
   category?: string;
@@ -9,6 +9,8 @@ type Props = {
   appleWarrantyLabel?: string;
   /** Producto de otro vendedor: sin el recojo en el almacén de Macsomenos (solo su punto, si lo configuró). */
   seller?: SellerContact | null;
+  /** «Información ampliada de entregas»: condiciones oficiales completas (domicilio, centros comerciales, Shalom). */
+  extendedDelivery?: boolean;
 };
 
 const WAREHOUSE_RULE = DELIVERY_RULES[0];
@@ -16,11 +18,16 @@ const WAREHOUSE_RULE = DELIVERY_RULES[0];
 const DETAIL_CLASS = "rounded-[18px] border border-black/8 bg-white/75 px-4 py-3";
 const SUMMARY_CLASS = "cursor-pointer list-none pr-8 text-sm font-semibold text-[color:var(--foreground)] marker:hidden";
 
-export default function PurchaseInformation({ category = "", hasAppleWarranty = false, appleWarrantyLabel = "", seller = null }: Props) {
+export default function PurchaseInformation({ category = "", hasAppleWarranty = false, appleWarrantyLabel = "", seller = null, extendedDelivery = false }: Props) {
   const pickup = String(seller?.pickup || "").trim();
-  const deliveryRules = seller
-    ? [...(pickup ? [{ label: "Recojo:", text: `gratis en ${pickup}.` }] : []), ...DELIVERY_RULES.filter((rule) => rule !== WAREHOUSE_RULE)]
-    : DELIVERY_RULES;
+  // Con la información ampliada, un producto de otro vendedor no hereda las modalidades de Macsomenos.
+  const deliveryRules = extendedDelivery
+    ? seller
+      ? [...(pickup ? [{ label: "Recojo:", text: `gratis en ${pickup}, previa coordinación con el vendedor.` }] : []), { label: "Entrega:", text: "la entrega, su costo y la forma de pago se coordinan directamente con el vendedor de este equipo." }]
+      : DELIVERY_RULES_EXTENDED
+    : seller
+      ? [...(pickup ? [{ label: "Recojo:", text: `gratis en ${pickup}.` }] : []), ...DELIVERY_RULES.filter((rule) => rule !== WAREHOUSE_RULE)]
+      : DELIVERY_RULES;
   return (
     <section aria-labelledby="purchase-clarity-title" className="rounded-[24px] border border-blue-100 bg-[linear-gradient(145deg,#f8fbff,#eef5ff)] p-4 sm:p-5">
       <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-700">Información antes de solicitar</div>
