@@ -9,6 +9,46 @@ export function withIgv(price: number) {
   return Number(price || 0) * (1 + IGV_RATE);
 }
 
+/** Redondeo comercial a céntimos (evita 1533.9882 frente a 1533.99). */
+export function roundSoles(value: number) {
+  return Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+}
+
+/** Total con IGV tal como se muestra al cliente (redondeado a céntimos). */
+export function totalWithIgv(price: number) {
+  return roundSoles(withIgv(price));
+}
+
+/**
+ * Ahorro sobre importes equivalentes con IGV: diferencia de los dos totales
+ * redondeados que ve el cliente (1,592.99 − 1,533.99 = 59.00). 0 sin rebaja real.
+ */
+export function savingsWithIgv(price: number, compareAt?: number | null) {
+  const now = Number(price || 0);
+  const before = Number(compareAt || 0);
+  if (!(now > 0) || !(before > now)) return 0;
+  return roundSoles(totalWithIgv(before) - totalWithIgv(now));
+}
+
+/**
+ * Importe con el que se comparan presupuestos y se ordena. Con la nueva
+ * presentación de precios es el total con IGV; si no, el precio sin IGV de siempre.
+ */
+export function budgetAmount(price: number, withIgvMode: boolean) {
+  return withIgvMode ? totalWithIgv(price) : Number(price || 0);
+}
+
+/**
+ * Etiqueta de promoción coherente con la nueva presentación: «Ahorra S/ …» se
+ * recalcula con IGV; «X% OFF» no cambia (el porcentaje es el mismo).
+ */
+export function promoLabelFor(label: string | null | undefined, price: number, compareAt: number | null | undefined, withIgvMode: boolean) {
+  const text = String(label || "");
+  if (!withIgvMode || !/^Ahorra S\//i.test(text)) return text;
+  const savings = savingsWithIgv(price, compareAt);
+  return savings > 0 ? `Ahorra ${formatSoles(savings)}` : "";
+}
+
 /** Importe en soles con separador de miles peruano: 6,000.00 */
 export function formatSoles(value: number) {
   return `S/ ${Number(value || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

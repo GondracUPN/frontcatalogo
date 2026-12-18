@@ -7,7 +7,8 @@ import Link from "next/link";
 import Image from "next/image";
 import PriceWithIgv from "@/app/components/PriceWithIgv";
 import { catalogFacts, formatRam, publicSku, screenSizeLabel } from "@/lib/catalog-display";
-import { catalogPrice, formatSoles, withIgv } from "@/lib/catalog-price";
+import { catalogPrice, formatSoles, roundSoles, totalWithIgv as totalWithIgvOf, withIgv } from "@/lib/catalog-price";
+import { useExperience } from "@/app/components/experience/ExperienceProvider";
 import { reportGoogleAdsConversion } from "@/lib/google-ads";
 import { trackCatalogEvent } from "@/lib/analytics";
 import {
@@ -305,7 +306,11 @@ export default function CartPage() {
     return pack ? accessoryPackTotal(unitPrice, Number(row.qty || 1), pack) : unitPrice * Number(row.qty || 1);
   };
   const subtotal = items.reduce((sum, row) => sum + rowTotal(row), 0);
-  const totalWithIgv = withIgv(subtotal);
+  // Nueva presentación de precios: el total es la suma de los importes con IGV
+  // que el cliente ve en cada equipo (sin desfases de un céntimo). Solo cambia
+  // lo que se muestra; la solicitud enviada no se modifica.
+  const { pricing: igvFirst } = useExperience();
+  const totalWithIgv = igvFirst ? roundSoles(items.reduce((sum, row) => sum + totalWithIgvOf(rowTotal(row)), 0)) : withIgv(subtotal);
 
   const openContact = () => {
     for (const row of items) trackCatalogEvent("start_order_request", { items: items.length, product_id: row.product?.id ? String(row.product.id) : undefined });

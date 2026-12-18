@@ -5,7 +5,8 @@ import React from "react";
 import dynamic from "next/dynamic";
 import CatalogProductCard, { CATALOG_GRID_CLASS } from "./CatalogProductCard";
 import { catalogFacts, compactSpecs, detailCountLabel, formatRam } from "@/lib/catalog-display";
-import { catalogPrice, withIgv } from "@/lib/catalog-price";
+import { budgetAmount, catalogPrice, promoLabelFor, withIgv } from "@/lib/catalog-price";
+import { useExperience } from "./experience/ExperienceProvider";
 import { matchScore, matchesTerms, searchTerms, searchableText } from "@/lib/catalog-search";
 import { trackCatalogEvent } from "@/lib/analytics";
 import WhatsAppLink from "./WhatsAppLink";
@@ -268,7 +269,7 @@ type SortKey = (typeof SORT_OPTIONS)[number][0];
 
 const BATTERY_STEPS = ["80", "90", "95"];
 
-/** Precio sin IGV escrito por el cliente: admite «3,500.50» o «3500,5». */
+/** Importe escrito por el cliente (sin IGV o con IGV según la presentación): admite «3,500.50» o «3500,5». */
 function parseAmount(value: string) {
   const raw = String(value || "").trim().replace(/\s|S\/?/gi, "");
   if (!raw) return null;
@@ -292,6 +293,11 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
   const isIpad = normalizedCategory === "ipad";
   const isWatch = normalizedCategory === "watch";
   const facets = React.useMemo(() => facetsFor(normalizedCategory), [normalizedCategory]);
+  // Nueva presentación de precios: el presupuesto público se compara con el total con IGV.
+  // Los enlaces de presupuesto de la portada llevan «igv=1»: sus importes ya incluyen IGV.
+  const { pricing: igvPresentation } = useExperience();
+  const [igvFromUrl, setIgvFromUrl] = React.useState(false);
+  const igvBudget = igvPresentation || igvFromUrl;
   const [selection, setSelection] = React.useState<Selection>(EMPTY_SELECTION);
   const [batteryMinimum, setBatteryMinimum] = React.useState<string>("");
   const [sort, setSort] = React.useState<SortKey>("none");
@@ -299,7 +305,8 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [urlReady, setUrlReady] = React.useState(false);
   const [search, setSearch] = React.useState(initialQuery);
-  // Precio SIN IGV: texto tal como lo escribe el cliente; vacío = sin límite.
+  // Presupuesto: texto tal como lo escribe el cliente; vacío = sin límite.
+  // Sin IGV en la presentación anterior; con IGV con la nueva presentación.
   const [minPrice, setMinPrice] = React.useState("");
   const [maxPrice, setMaxPrice] = React.useState("");
   const [compareSlugs, setCompareSlugs] = React.useState<string[]>([]);
@@ -359,8 +366,10 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
     [initialItems]
   );
 
-  // Límites exactos del precio vigente SIN IGV (promociones incluidas), sin redondear.
-  const prices = React.useMemo(() => meta.map((m) => Number(m.price)).filter((n) => Number.isFinite(n) && n >= 0), [meta]);
+  // Límites exactos del precio vigente (promociones incluidas): sin IGV, o el
+  // total con IGV redondeado a céntimos con la nueva presentación.
+  const amountOf = React.useCallback((m: { price: number }) => budgetAmount(Number(m.price), igvBudget), [igvBudget]);
+  const prices = React.useMemo(() => meta.map((m) => amountOf(m)).filter((n) => Number.isFinite(n) && n >= 0), [meta, amountOf]);
   const minGlobal = prices.length ? Math.min(...prices) : 0;
   const maxGlobal = prices.length ? Math.max(...prices) : 0;
   const minBound = parseAmount(minPrice);
@@ -381,6 +390,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
       setSort(SORT_OPTIONS.some(([value]) => value === nextSort) ? nextSort as SortKey : "none");
       const nextAvailability = params.get("availability");
       setAvailability(nextAvailability === "warehouse" || nextAvailability === "preorder" ? nextAvailability : "all");
+      setIgvFromUrl(params.get("igv") === "1");
       setMinPrice(params.get("min") || "");
       setMaxPrice(params.get("max") || "");
       setUrlReady(true);
@@ -401,6 +411,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
       if (availability !== "all") params.set("availability", availability);
       if (lowV !== null) params.set("min", String(lowV));
       if (highV !== null) params.set("max", String(highV));
+      if (igvFromUrl && !igvPresentation && (lowV !== null || highV !== null)) params.set("igv", "1");
       if (batteryMinimum) params.set("battery", batteryMinimum);
       for (const facet of facets) selection[facet.key].forEach((value) => params.append(facet.param, value));
       const next = `${window.location.pathname}${params.size ? `?${params.toString()}` : ""}`;
@@ -414,7 +425,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
     if (!typing) { write(); return; }
     const timer = window.setTimeout(write, 250);
     return () => window.clearTimeout(timer);
-  }, [urlReady, search, sort, availability, lowV, highV, batteryMinimum, selection, facets]);
+  }, [urlReady, search, sort, availability, lowV, highV, batteryMinimum, selection, facets, igvFromUrl, igvPresentation]);
 
   const isPreorder = (m: any) => String(m.saleType || "").toUpperCase() === "PREVENTA";
   const inStock = (m: any) => Number(m.row.product?.stock ?? m.row.staged?.stock ?? 0) > 0;
@@ -423,8 +434,8 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
   // Todo lo que no es una faceta: búsqueda, disponibilidad, precio y batería.
   const baseMeta = React.useMemo(() => {
     let arr = meta;
-    if (lowV !== null) arr = arr.filter((m) => Number(m.price) >= lowV);
-    if (highV !== null) arr = arr.filter((m) => Number(m.price) <= highV);
+    if (lowV !== null) arr = arr.filter((m) => amountOf(m) >= lowV);
+    if (highV !== null) arr = arr.filter((m) => amountOf(m) <= highV);
     if (deferredSearch) {
       const terms = deferredSearch.split(" ").filter(Boolean);
       arr = arr.filter((m) => matchesTerms(m.searchText, terms));
@@ -435,7 +446,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
     return arr;
   // isPreorder/inStock are pure helpers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta, lowV, highV, deferredSearch, availability, batteryMinimum]);
+  }, [meta, lowV, highV, deferredSearch, availability, batteryMinimum, amountOf]);
 
   const matchesFacets = React.useCallback((m: any, skip?: FacetKey) => facets.every((facet) => {
     if (facet.key === skip) return true;
@@ -512,7 +523,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
     ...(availability !== "all" ? [{ key: "availability", label: availability === "warehouse" ? "En almacén" : "Preventa", remove: () => setAvailability("all") }] : []),
     ...(lowV !== null || highV !== null ? [{
       key: "price",
-      label: lowV !== null && highV !== null ? `Precio: S/ ${money(lowV)} – S/ ${money(highV)}` : lowV !== null ? `Precio desde S/ ${money(lowV)}` : `Precio hasta S/ ${money(highV ?? 0)}`,
+      label: `${lowV !== null && highV !== null ? `Precio: S/ ${money(lowV)} – S/ ${money(highV)}` : lowV !== null ? `Precio desde S/ ${money(lowV)}` : `Precio hasta S/ ${money(highV ?? 0)}`}${igvBudget ? " con IGV" : ""}`,
       remove: clearPrice,
     }] : []),
     ...facets.flatMap((facet) => selection[facet.key].map((value) => ({
@@ -596,10 +607,10 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 lg:overflow-visible lg:px-0">
-          {/* Precio: el cliente ve «Precio»; internamente se compara el precio vigente sin IGV. */}
+          {/* Precio: presentación anterior = precio vigente sin IGV; nueva presentación = total con IGV. */}
           {prices.length > 1 && maxGlobal > minGlobal && (
             <fieldset className="border-b border-[color:var(--border)] pb-5 pt-2">
-              <legend className="flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--foreground)]">Precio</legend>
+              <legend className="flex min-h-12 items-center text-[15px] font-semibold text-[color:var(--foreground)]">{igvBudget ? "Presupuesto con IGV" : "Precio"}</legend>
               <div className="relative h-10">
                 <div className="absolute inset-x-2.5 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-slate-200" />
                 <div
@@ -818,7 +829,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
                       availabilityLabel: stock <= 0 ? "Agotado" : String(item.saleType).toUpperCase() === "PREVENTA" ? "En camino" : "Disponible",
                       condition: item.condition,
                       saleType: item.saleType,
-                      promoLabel: item.promoLabel,
+                      promoLabel: promoLabelFor(item.promoLabel, Number(item.price), item.compareAt, igvBudget),
                       stockLabel: isNewCondition(item.condition) && Number.isFinite(stock) && stock >= 2 ? `Stock: ${stock} unidades` : "",
                       price: Number(item.price),
                       compareAt: item.compareAt,

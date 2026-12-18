@@ -1,10 +1,10 @@
 import type { AccessoryPack } from "@/lib/accessories";
 import type { SellerContact } from "@/lib/store-config";
-import { formatSoles, withIgv } from "@/lib/catalog-price";
 import Image from "next/image";
 import Link from "next/link";
 import WhatsAppProductLink from "./WhatsAppProductLink";
 import PriceWithIgv from "./PriceWithIgv";
+import AccessoryPackPriceLine from "./AccessoryPackPriceLine";
 import ThemedSaleBadge from "./theme/ThemedSaleBadge";
 import { badgeTone, productBadges, type ProductBadge } from "@/lib/catalog-display";
 
@@ -123,7 +123,7 @@ export default function CatalogProductCard({
       {/* 4. Precio: alineado abajo para que el total con IGV coincida en la fila. */}
       <div className="col-start-2 mt-2 flex flex-col justify-end border-t border-black/[0.06] pt-2 sm:col-start-1 sm:mt-3 sm:pt-3">
         <PriceWithIgv price={Number(price)} compareAt={compareAt} />
-        {data.accessoryPack && <p className="mt-2 text-xs leading-5 text-[color:var(--foreground-soft)]">{data.accessoryPack.label} de {data.accessoryPack.units}: {formatSoles(data.accessoryPack.price)} sin IGV · {formatSoles(withIgv(data.accessoryPack.price))} con IGV</p>}
+        {data.accessoryPack && <AccessoryPackPriceLine label={data.accessoryPack.label} units={data.accessoryPack.units} price={data.accessoryPack.price} />}
       </div>
 
       {/* 5. Acciones. */}

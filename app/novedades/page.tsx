@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Metadata } from "next";
-import { catalogPrice } from "@/lib/catalog-price";
+import { catalogPrice, promoLabelFor } from "@/lib/catalog-price";
+import { getExperienceFlags } from "@/lib/experience.server";
 import Link from "next/link";
 import { listCatalog } from "../actions";
 import WhatsAppProductLink from "../components/WhatsAppProductLink";
@@ -30,7 +31,7 @@ function isNewCondition(condition: unknown) {
 }
 
 export default async function NovedadesPage() {
-  const { items } = await listCatalog().catch(() => ({ items: [] as any[] }));
+  const [{ items }, experience] = await Promise.all([listCatalog().catch(() => ({ items: [] as any[] })), getExperienceFlags()]);
   const availableItems = (items || []).filter((row: any) => row?.product?.status !== "sold");
   const visibleItems = availableItems;
 
@@ -75,7 +76,7 @@ export default async function NovedadesPage() {
                       )}
                       {saleType === "PROMOCION" && promoLabel && (
                         <div className={`absolute ${stockLabel ? "left-3 top-12" : "left-3 top-3"} z-10`}>
-                          <ThemedSaleBadge label={promoLabel} size="sm" />
+                          <ThemedSaleBadge label={promoLabelFor(promoLabel, price, compareAt, experience.pricing) || promoLabel} size="sm" />
                         </div>
                       )}
                       <div className="relative aspect-[4/3] p-5">

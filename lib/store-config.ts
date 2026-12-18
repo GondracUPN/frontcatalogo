@@ -1,4 +1,5 @@
 import { publicSku } from "./catalog-display";
+import { formatSoles, totalWithIgv } from "./catalog-price";
 
 // Configuración comercial pública de Macsomenos: un único lugar para el
 // número de WhatsApp y los textos de marca de la portada.
@@ -42,15 +43,22 @@ export function productUrl(slug: string) {
   return `https://www.macsomenos.com/product/${encodeURIComponent(slug)}`;
 }
 
-/** Mensaje de consulta de un producto. Si su vendedor configuró una plantilla, se usa con {producto}, {sku}, {precio} y {enlace}. */
-export function productWhatsAppMessage(product: WhatsAppProduct, sellerOverride?: SellerContact | null) {
+/**
+ * Mensaje de consulta de un producto. Si su vendedor configuró una plantilla, se usa con {producto}, {sku}, {precio} y {enlace}.
+ * priceWithIgv (nueva presentación de precios): {precio} es el total con IGV, el mismo importe principal que ve el cliente.
+ */
+export function productWhatsAppMessage(product: WhatsAppProduct, sellerOverride?: SellerContact | null, options: { priceWithIgv?: boolean } = {}) {
   const { title, sku, slug, variant, condition, price } = product;
   const template = String((sellerOverride ?? product.seller)?.message || "").trim();
   if (template) {
     const values: Record<string, string> = {
       producto: [title, variant].filter(Boolean).join(" · "),
       sku: sku ? publicSku(sku) : "",
-      precio: Number(price) > 0 ? `S/ ${Number(price).toLocaleString("es-PE", { maximumFractionDigits: 2 })}` : "",
+      precio: Number(price) > 0
+        ? options.priceWithIgv
+          ? `${formatSoles(totalWithIgv(Number(price)))} con IGV`
+          : `S/ ${Number(price).toLocaleString("es-PE", { maximumFractionDigits: 2 })}`
+        : "",
       enlace: productUrl(slug),
     };
     return template.replace(/\{(producto|sku|precio|enlace)\}/gi, (_, key: string) => values[key.toLowerCase()] || "");
