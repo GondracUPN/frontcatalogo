@@ -25,3 +25,5 @@ tsconfig.tsbuildinfo
 
 /public/photo-editor-vendor/
 /.next-verify/
+/.next-exp/
+/.next-baseline/
