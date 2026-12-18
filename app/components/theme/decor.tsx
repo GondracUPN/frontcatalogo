@@ -137,6 +137,52 @@ export function Sun({ className, style }: Props) {
   );
 }
 
+// ---------- Bolita de árbol de Navidad (esfera con franja, onda dorada y copos) ----------
+function Flake({ x, y, r = 2.6 }: { x: number; y: number; r?: number }) {
+  return (
+    <g stroke="#fdf3e1" strokeWidth="0.9" strokeLinecap="round">
+      <path d={`M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}M${x - r * 0.7} ${y - r * 0.7}L${x + r * 0.7} ${y + r * 0.7}M${x - r * 0.7} ${y + r * 0.7}L${x + r * 0.7} ${y - r * 0.7}`} />
+    </g>
+  );
+}
+
+/** Foco de luces navideñas tipo C9: casquillo negro y bombilla en forma de gota. */
+export function LightBulb({ color, className, style }: Props & { color: string }) {
+  return (
+    <svg viewBox="0 0 20 36" className={className} style={style}>
+      <rect x="6" y="0" width="8" height="10" rx="1.6" fill="#1c1c1c" />
+      <path d="M6 5 H14 M6 7.5 H14" stroke="#3a3a3a" strokeWidth=".8" />
+      <path d="M10 9 C4 12.5 2.8 22 5.6 29.5 C7.2 34.2 12.8 34.2 14.4 29.5 C17.2 22 16 12.5 10 9 Z" fill={color} />
+      <ellipse cx="7.6" cy="19" rx="1.6" ry="5" fill="#fff" opacity=".4" transform="rotate(-8 7.6 19)" />
+    </svg>
+  );
+}
+
+export function TreeBauble({ variant = "red", className, style }: Props & { variant?: "red" | "green" }) {
+  const ball = variant === "red" ? "#d9412b" : "#3f9a1c";
+  const band = variant === "red" ? "#4b9a17" : "#d9412b";
+  const shade = variant === "red" ? "#b8301f" : "#2f7a12";
+  return (
+    <svg viewBox="0 0 40 54" className={className} style={style}>
+      {/* Hilo desde el cable y aro */}
+      <path d="M20 -6 V4" stroke="#e8b84a" strokeWidth="1.4" />
+      <path d="M20 12 C15 9 16 3 20 3 C24 3 25 9 20 12" stroke="#e8b84a" strokeWidth="1.6" fill="none" />
+      <rect x="15" y="11" width="10" height="7" rx="1.2" fill="#f2c14e" />
+      <path d="M17 13 H20" stroke="#fff" strokeOpacity=".5" strokeWidth="1" strokeLinecap="round" />
+      <circle cx="20" cy="35" r="16" fill={ball} />
+      <path d="M4.5 31 H35.5 A16 16 0 0 1 35.5 39 H4.5 A16 16 0 0 1 4.5 31 Z" fill={band} />
+      <path d="M4.5 35 Q7.6 31.5 10.8 35 T17 35 T23.2 35 T29.4 35 T35.5 35" stroke="#f2c14e" strokeWidth="1.1" fill="none" />
+      <Flake x={20} y={24.5} />
+      <Flake x={12.5} y={27.5} r={2.2} />
+      <Flake x={27.5} y={27.5} r={2.2} />
+      <Flake x={15} y={44} r={2.2} />
+      <Flake x={25} y={45} r={2.2} />
+      <path d="M9 26 C10.5 23 12.5 21.5 15 20.5" stroke={shade} strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      <path d="M9.5 43 C11 46 13.5 48.5 16.5 49.5" stroke={shade} strokeWidth="1.2" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // ---------- Guirnalda en el borde superior del bloque principal ----------
 const BUNTING_COLORS: Record<string, string[]> = {
   fiestas_patrias: ["#d91023", "#ffffff"],
@@ -180,11 +226,48 @@ export function Garland({ preset, accent }: { preset: string; accent: string }) 
     );
   }
 
-  if (preset === "navidad" || preset === "ano_nuevo") {
-    const colors = preset === "navidad" ? ["#ef4444", "#22c55e", "#facc15", "#3b82f6"] : ["#facc15", "#fde68a", "#f59e0b", "#ffffff"];
+  if (preset === "navidad") {
+    // Cable oscuro con focos de colores tipo C9 (casquillo negro, bombilla en gota con halo)
+    // intercalados con bolitas de árbol. Focos y bolitas van en HTML con posición en %,
+    // para que no se deformen con el SVG estirado del cable.
+    const colors = ["#e11d2a", "#facc15", "#22a447", "#2563eb", "#f97316"];
+    const isBauble = (i: number) => i % 3 === 1;
+    return (
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-10 sm:h-14">
+        <svg viewBox={`0 0 ${width} 60`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          <path d={wire(width, sag)} stroke="#121815" strokeWidth="3" fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+        </svg>
+        {points.map((p, i) => {
+          const pos = { left: `${(p.x / width) * 100}%`, top: `${(p.y / 60) * 100}%` };
+          if (isBauble(i)) {
+            return (
+              <span key={i} className="absolute -translate-x-1/2" style={pos}>
+                <TreeBauble
+                  variant={Math.floor(i / 3) % 2 ? "green" : "red"}
+                  className="ms-swing block h-9 w-7 sm:h-12 sm:w-9"
+                  style={{ transformOrigin: "50% 0", animationDelay: `${(i % 4) * -1.1}s`, animationDuration: "6s" }}
+                />
+              </span>
+            );
+          }
+          const color = colors[i % colors.length];
+          return (
+            <span key={i} className="absolute -translate-x-1/2" style={pos}>
+              <span className="block origin-top" style={{ transform: `rotate(${i % 2 ? 28 : -26}deg)` }}>
+                <LightBulb color={color} className="ms-twinkle block h-7 w-4 sm:h-9 sm:w-5" style={{ animationDelay: `${(i % 5) * 0.45}s`, filter: `drop-shadow(0 0 6px ${color})` }} />
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (preset === "ano_nuevo") {
+    const colors = ["#facc15", "#fde68a", "#f59e0b", "#ffffff"];
     return (
       <svg aria-hidden="true" viewBox={`0 0 ${width} 60`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-10 w-full sm:h-14">
-        <path d={wire(width, sag)} stroke="#334155" strokeWidth="2" fill="none" />
+        <path d={wire(width, sag)} stroke="#5b6b63" strokeWidth="2" fill="none" />
         {points.map((p, i) => (
           <g key={i} transform={`translate(${p.x} ${p.y})`}>
             <rect x="-2.5" y="0" width="5" height="5" rx="1" fill="#475569" />

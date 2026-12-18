@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useCampaign, useThemeMode } from "../theme/SiteThemeProvider";
 import { LAYOUT_COMPONENTS } from "./layouts";
+import ChristmasLayout from "./ChristmasLayout";
 import { orderProducts, type HeroProduct } from "./parts";
 
 /**
@@ -22,7 +23,11 @@ export default function CampaignHero({ products, promotions, children }: { produ
     if (q.has("theme_promos")) promotions = promotions.slice(0, Number(q.get("theme_promos")) || 0);
     if (q.has("theme_broken")) products = products.map((p) => ({ ...p, image: "/uploads/no-existe.jpg" }));
   }
-  const Layout = LAYOUT_COMPONENTS[campaign.layout] || LAYOUT_COMPONENTS.split;
+  // Navidad con su composición por defecto tiene un bloque propio; si en el panel se eligió otra
+  // composición, se respeta.
+  const Layout = campaign.key === "navidad" && campaign.layout === "split"
+    ? ChristmasLayout
+    : LAYOUT_COMPONENTS[campaign.layout] || LAYOUT_COMPONENTS.split;
   // Sin promociones reales no se prometen rebajas (salvo texto propio del panel).
   const hasPromos = promotions.some((p) => Number(p.compareAt) > Number(p.price));
   const c = !hasPromos && campaign.textNoPromos && !campaign.customSubtitle ? { ...campaign, copy: { ...campaign.copy, text: campaign.textNoPromos } } : campaign;

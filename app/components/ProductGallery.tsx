@@ -3,6 +3,8 @@ import Image from "next/image";
 import React from "react";
 import dynamic from "next/dynamic";
 import { OPEN_GALLERY_EVENT, SHOW_DETAILS_EVENT } from "./DetailHighlights";
+import { Ribbon } from "./campaign/motifs";
+import { useCampaign } from "./theme/SiteThemeProvider";
 
 // Ancho real del marco: toda la pantalla hasta 1024 px; en escritorio, la
 // columna izquierda de la ficha (~620 px como máximo).
@@ -19,6 +21,8 @@ export default function ProductGallery({ images, detailImages = [], sold, title 
     [images, detailImages]
   );
   const primaryCount = Array.isArray(images) ? images.filter(Boolean).length : 0;
+  // Navidad: cinta de regalo en la esquina de la foto principal (no tapa contador ni flechas).
+  const christmas = useCampaign()?.key === "navidad" && !sold;
   const [active, setActive] = React.useState(0);
   const [viewerIndex, setViewerIndex] = React.useState(0);
   const [viewerOpen, setViewerOpen] = React.useState(false);
@@ -337,6 +341,7 @@ export default function ProductGallery({ images, detailImages = [], sold, title 
             );
           })}
         </div>
+        {christmas && <Ribbon color="#c8102e" edge="#e3b85c" className="absolute right-0 top-0 z-[3] h-20 w-20 sm:h-28 sm:w-28" />}
         <div className="absolute bottom-3 right-3 z-[3] rounded-full bg-white/78 px-3 py-1 text-[11px] font-semibold text-[color:var(--foreground-soft)] backdrop-blur-xl sm:bottom-4 sm:right-4 sm:text-xs">
           {active + 1} / {imgs.length}
         </div>

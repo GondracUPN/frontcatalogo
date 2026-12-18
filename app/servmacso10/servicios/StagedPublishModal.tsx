@@ -4,7 +4,7 @@ import { useProductPhotoEditor } from "./useProductPhotoEditor";
 import { mapInOrder, uploadProductImage } from "./uploadProductImage";
 import { formatStorageCompact, formatStorageDisplay } from "@/lib/storage";
 import { buildAppleWatchTitle } from "@/lib/watch";
-import { updateStaged, publishStaged } from "../../actions";
+import { updateStagedFast as updateStaged, publishStagedFast as publishStaged } from "./catalogSaveClient";
 import {
   DEFAULT_PRODUCT_VERSION_CONFIG,
   normalizeProductVersionConfig,

@@ -11,6 +11,7 @@ import HomeViewTracker from "./components/HomeViewTracker";
 import CampaignHero from "./components/campaign/CampaignHero";
 import type { HeroProduct } from "./components/campaign/parts";
 import HeroVitrina, { type VitrinaUnit } from "./components/home/HeroVitrina";
+import ChristmasCountdown from "./components/home/ChristmasCountdown";
 
 // Ficha de negocio local para Google (tienda física en Surco, ventas en todo el Perú).
 const STORE_JSON_LD = {
@@ -145,7 +146,7 @@ export default async function Home() {
   const whatsapp = whatsappUrl(GENERAL_WHATSAPP_MESSAGE);
 
   return (
-    <div className="pb-8">
+    <div className="ms-home pb-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD).replace(/</g, "\\u003c") }} />
       <HomeViewTracker />
 
@@ -153,7 +154,7 @@ export default async function Home() {
         <HeroVitrina units={vitrina} inventory={categories} />
       </CampaignHero>
 
-      <section className="px-4 pt-8 sm:px-6">
+      <section className="ms-home-cats px-4 pt-8 sm:px-6">
 
         <nav id="equipos" aria-label="Categorías" className="mx-auto max-w-7xl scroll-mt-24">
           <ul className="ms-shelf -mx-4 flex gap-3 overflow-x-auto px-4 pb-6 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-7 lg:gap-4 lg:overflow-visible lg:px-0">
@@ -179,8 +180,10 @@ export default async function Home() {
         </nav>
       </section>
 
+      <ChristmasCountdown whatsapp={whatsapp} />
+
       {shelfUnits.length > 0 && (
-        <Reveal aria-labelledby="featured-title" className="px-4 pt-12 sm:px-6 sm:pt-16">
+        <Reveal aria-labelledby="featured-title" className="ms-home-featured px-4 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto max-w-7xl">
             <BrandHeading id="featured-title" title="Los más vistos" note="Los equipos que más están mirando nuestros clientes este mes, con su condición y su batería a la vista." />
             <ul aria-label="Equipos más vistos" className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
@@ -197,7 +200,7 @@ export default async function Home() {
       <DeliveryPreview items={clientPurchases.slice(0, 3)} />
       <GoogleReviews />
 
-      <Reveal aria-labelledby="about-title" className="px-4 pt-12 sm:px-6 sm:pt-16">
+      <Reveal aria-labelledby="about-title" className="ms-home-about px-4 pt-12 sm:px-6 sm:pt-16">
         <div className="ms-leaf relative mx-auto max-w-7xl overflow-hidden bg-[color:var(--foreground)] px-7 py-12 text-white sm:px-14 sm:py-16">
           <LeafMark className="pointer-events-none absolute -right-10 -top-12 h-64 w-64 opacity-[0.12] sm:h-96 sm:w-96" color="#ffffff" />
           <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
@@ -232,7 +235,7 @@ export default async function Home() {
         </div>
       </Reveal>
 
-      <Reveal aria-labelledby="latest-title" className="px-4 pt-14 sm:px-6 sm:pt-20">
+      <Reveal aria-labelledby="latest-title" className="ms-home-latest px-4 pt-14 sm:px-6 sm:pt-20">
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <BrandHeading id="latest-title" title="Recién llegados al almacén" />
@@ -255,7 +258,7 @@ export default async function Home() {
         </div>
       </Reveal>
 
-      <Reveal aria-labelledby="steps-title" className="px-4 pt-14 sm:px-6 sm:pt-20">
+      <Reveal aria-labelledby="steps-title" className="ms-home-steps px-4 pt-14 sm:px-6 sm:pt-20">
         <div className="mx-auto max-w-7xl">
           <BrandHeading id="steps-title" title="Así compras en Macsomenos" note="Sin pagos en la web: primero confirmamos contigo por WhatsApp." />
           <ol className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -271,7 +274,7 @@ export default async function Home() {
       </Reveal>
 
       {budgets?.length > 0 && (
-        <Reveal aria-labelledby="budget-title" className="px-4 pt-14 sm:px-6 sm:pt-20">
+        <Reveal aria-labelledby="budget-title" className="ms-home-budget px-4 pt-14 sm:px-6 sm:pt-20">
           <div className="mx-auto max-w-7xl">
             <BrandHeading id="budget-title" title="Según tu presupuesto" note="Rangos con IGV, armados con el inventario de hoy." />
             <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -295,7 +298,7 @@ export default async function Home() {
 
       <ClientDeliveriesHome items={clientPurchases} />
 
-      <section aria-labelledby="faq-title" className="px-4 pt-14 sm:px-6 sm:pt-20">
+      <section aria-labelledby="faq-title" className="ms-home-faq px-4 pt-14 sm:px-6 sm:pt-20">
         <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
           <div className="lg:sticky lg:top-24 lg:self-start">
             <BrandHeading id="faq-title" title="Antes de comprar" note="Las dudas más comunes sobre el estado, el precio y la entrega de los equipos." />

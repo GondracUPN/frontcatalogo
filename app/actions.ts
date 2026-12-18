@@ -545,7 +545,7 @@ export async function updatePromotionAction(productId: string, body: { discount?
   const token = cookieStore.get("token")?.value;
   if (!token) return { ok: false as const, error: "Tu sesión expiró. Vuelve a iniciar sesión." };
   try {
-    const data = await apiFetch<{ ok: boolean; finalPrice: number | null; finalPriceWithIgv: number | null; discount: number | null; mode: string | null; saleType: string }>(
+    const data = await apiFetch<{ ok: boolean; finalPrice: number | null; finalPriceWithIgv: number | null; discount: number | null; mode: string | null; saleType: string; promotionSince?: string | null }>(
       `/admin/public/${encodeURIComponent(productId)}/promotion`,
       { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) },
     );
@@ -720,6 +720,8 @@ export async function updateSale(
   patch: {
     saleDate?: string;
     salePrice?: string | number;
+    salePlaceType?: string;
+    saleLocation?: string;
   }
 ) {
   const cookieStore = await cookies();

@@ -13,7 +13,8 @@ import { useProductPhotoEditor } from "./useProductPhotoEditor";
 import { mapInOrder, uploadProductImage } from "./uploadProductImage";
 import { formatStorageCompact, formatStorageDisplay } from "@/lib/storage";
 import { buildAppleWatchTitle } from "@/lib/watch";
-import { createManualPreventaDraft, deleteStaged, updateStaged, publishStaged, replacePreventaWithInventory } from "../../actions";
+import { deleteStaged, replacePreventaWithInventory } from "../../actions";
+import { createManualDraftFast as createManualPreventaDraft, updateStagedFast as updateStaged, publishStagedFast as publishStaged } from "./catalogSaveClient";
 import { useSellerKind } from "./useSellerKind";
 import {
   DEFAULT_PRODUCT_VERSION_CONFIG,

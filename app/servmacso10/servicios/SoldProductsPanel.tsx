@@ -6,6 +6,7 @@ import type { SellerRow } from "../analisis/sales-types";
 import { listSales, retrySaleSync, unsellProduct, updateSale, manageSoldPhotos, planSoldPhotos } from "../../actions";
 import { dateInputInPeru, formatPeruDate } from "../../utils/peruTime";
 import SaleClientPhotoEditor from "./SaleClientPhotoEditor";
+import SalePlaceField from "./SalePlaceField";
 import { accessorySku } from "@/lib/accessories";
 
 type Sale = {
@@ -130,6 +131,8 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
   const [editForm, setEditForm] = React.useState({
     saleDate: "",
     salePrice: "",
+    salePlaceType: "" as "" | "almacen" | "otro",
+    saleLocation: "",
   });
 
   const refresh = React.useCallback(async () => {
@@ -211,6 +214,8 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
     setEditForm({
       saleDate: inputDate(sale.sold_at),
       salePrice: String(sale.sale_price ?? ""),
+      salePlaceType: sale.sale_place_type === "almacen" || sale.sale_place_type === "otro" ? sale.sale_place_type : "",
+      saleLocation: sale.sale_place_type === "otro" ? String(sale.sale_location || "") : "",
     });
   };
 
@@ -220,9 +225,17 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
       alert("Completa la fecha y el precio de venta");
       return;
     }
+    if (editForm.salePlaceType === "otro" && !editForm.saleLocation.trim()) {
+      alert("Escribe el lugar donde se entregó");
+      return;
+    }
     setBusyId(editing.id);
     try {
-      const result = await updateSale(editing.id, editForm);
+      // El lugar solo se guarda aquí; el backend no reenvía a Servicios si solo cambia el lugar.
+      const result = await updateSale(editing.id, {
+        ...editForm,
+        saleLocation: editForm.salePlaceType === "otro" ? editForm.saleLocation.trim() : "",
+      });
       const updated = result?.item as Sale | undefined;
       if (updated) {
         setSales((current) => current.map((sale) => sale.id === editing.id ? { ...sale, ...updated } : sale));
@@ -424,6 +437,18 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
                   value={editForm.salePrice}
                   onChange={(e) => setEditForm((current) => ({ ...current, salePrice: e.target.value }))}
                   className="w-full rounded border px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-sm text-gray-700">Lugar de entrega</label>
+                <SalePlaceField
+                  placeType={editForm.salePlaceType}
+                  location={editForm.saleLocation}
+                  onChange={(salePlaceType, saleLocation) => setEditForm((current) => ({ ...current, salePlaceType, saleLocation }))}
+                  emptyLabel="Sin especificar"
+                  selectClassName="w-full rounded border bg-white px-3 py-2"
+                  labelClassName="mb-1 mt-3 block text-sm text-gray-700"
+                  inputClassName="w-full rounded border px-3 py-2"
                 />
               </div>
             </div>

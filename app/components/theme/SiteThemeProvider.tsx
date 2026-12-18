@@ -139,7 +139,11 @@ export default function SiteThemeProvider({ initialTheme, children }: { initialT
           </button>
         </div>
       )}
-      {children}
+      {/* display:contents: no cambia el diseño; solo permite estilos exclusivos de la temática
+          ([data-campaign="navidad"] …). Sin temática no lleva atributo. */}
+      <div className="contents" data-campaign={!inAdmin && campaign ? campaign.key : undefined}>
+        {children}
+      </div>
       {!inAdmin && theme?.effect && theme.effect !== "none" && <ThemeEffects effect={theme.effect} />}
     </SiteThemeContext.Provider>
   );

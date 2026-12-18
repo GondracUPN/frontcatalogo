@@ -304,7 +304,7 @@ export function SalesTab({
               <RankBars
                 unit="unidades"
                 rows={data.products.items.map((row) => ({
-                  label: `${row.model} · ${row.category}`,
+                  label: row.model,
                   value: row.units,
                   note: `${money(row.revenue)} · ${row.average_days_to_sale === null ? "Sin fecha de publicación" : `${Number(row.average_days_to_sale).toFixed(1)} días hasta vender (${row.dated_sales} ventas con fecha)`}`,
                 }))}
@@ -324,7 +324,7 @@ export function SalesTab({
           <Card title="Inventario publicado" note={data.stock.ageDefinition}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
-                ["Activos", data.stock.active],
+                ["Disponibles", data.stock.active],
                 [
                   "Días de antigüedad media",
                   Math.round(data.stock.averageAgeDays),
@@ -359,7 +359,7 @@ export function SalesTab({
               ))}
               {data.stock.items.length === 0 && (
                 <p className="py-3 text-sm text-gray-500">
-                  No hay productos con más de 30 días sin venderse.
+                  No hay productos disponibles con más de 30 días en inventario.
                 </p>
               )}
             </div>

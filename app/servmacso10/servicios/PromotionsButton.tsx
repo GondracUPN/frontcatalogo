@@ -3,7 +3,8 @@
 import React from "react";
 import { accessorySku, isAccessory } from "@/lib/accessories";
 import { generateMarketplaceData, type MarketplaceProduct } from "@/lib/marketplace";
-import { listAdminCatalog, prepareMarketplaceBridge, updatePromotionAction } from "../../actions";
+import { listAdminCatalog, prepareMarketplaceBridge } from "../../actions";
+import { savePromotionFast } from "./catalogSaveClient";
 
 type Row = {
   id: string;
@@ -11,7 +12,7 @@ type Row = {
   product_id?: string;
   slug?: string | null;
   images?: string[];
-  product?: { id?: string; title?: string; sku?: string; sale_type?: string; price?: string | number; discount?: number | string | null; final_price?: string | number | null; product_condition?: string };
+  product?: { id?: string; title?: string; sku?: string; sale_type?: string; price?: string | number; discount?: number | string | null; final_price?: string | number | null; product_condition?: string; updated_at?: string };
   staged?: { title?: string; sku?: string; sale_type?: string; images?: string[]; notes?: string | Record<string, unknown> | null; [key: string]: any };
 };
 
@@ -28,6 +29,16 @@ function notesOf(row: Row): Record<string, any> {
 function saleTypeOf(row: Row) {
   return String(row.product?.sale_type || row.staged?.sale_type || notesOf(row).saleType || "").toUpperCase();
 }
+
+// Momento en que el producto entró en promoción. Las promociones anteriores a que se
+// guardara esta fecha usan la última actualización del producto como aproximación.
+function promotionTime(row: Row) {
+  const raw = notesOf(row).promotionSince || row.product?.updated_at || row.staged?.updated_at;
+  const time = raw ? new Date(raw).getTime() : NaN;
+  return Number.isFinite(time) ? time : 0;
+}
+
+type SavedPromotion = { saleType: string; discount: number | null; mode: string | null; finalPrice: number | null; promotionSince?: string | null };
 
 const money = (n: number) => `S/ ${Number(n || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 // Solo presentación en promociones del administrador; nunca se usa para guardar.
@@ -70,13 +81,16 @@ export default function PromotionsButton({ isAdmin = false }: { isAdmin?: boolea
     }
   }
 
-  const promotions = rows.filter((row) => saleTypeOf(row) === "PROMOCION");
+  // Las más recientes arriba; las que llevan más tiempo en promoción, abajo.
+  const promotions = rows
+    .filter((row) => saleTypeOf(row) === "PROMOCION")
+    .sort((a, b) => promotionTime(b) - promotionTime(a));
   const candidates = rows.filter((row) => saleTypeOf(row) !== "PROMOCION" && saleTypeOf(row) !== "PREVENTA" && Number(row.product?.price || 0) > 0);
 
-  const applySaved = (productId: string, data: { saleType: string; discount: number | null; mode: string | null; finalPrice: number | null }) => {
+  const applySaved = (productId: string, data: SavedPromotion) => {
     setRows((list) => list.map((row) => {
       if ((row.product?.id || row.product_id) !== productId) return row;
-      const notes = { ...notesOf(row), saleType: data.saleType, discountMode: data.mode, discount: data.discount, finalPrice: data.finalPrice };
+      const notes = { ...notesOf(row), saleType: data.saleType, discountMode: data.mode, discount: data.discount, finalPrice: data.finalPrice, promotionSince: data.promotionSince ?? null };
       return {
         ...row,
         product: { ...row.product, sale_type: data.saleType, discount: data.discount, final_price: data.finalPrice },
@@ -190,7 +204,7 @@ function PromotionRow({
   isNew?: boolean;
   isAdmin?: boolean;
   onEdit: () => void;
-  onSaved: (data: { saleType: string; discount: number | null; mode: string | null; finalPrice: number | null }, message: string) => void;
+  onSaved: (data: SavedPromotion, message: string) => void;
 }) {
   const formatMoney = isAdmin ? cleanMoney : money;
   const title = row.product?.title || row.staged?.title || "Producto sin título";
@@ -272,7 +286,7 @@ function PromotionRow({
     if (remove && !window.confirm(`¿Quitar la promoción de «${title}»? Volverá a su precio normal.`)) return;
     setSaving(true);
     setError("");
-    const result = await updatePromotionAction(productId, remove ? { remove: true } : { discount, mode });
+    const result = await savePromotionFast(productId, remove ? { remove: true } : { discount, mode });
     setSaving(false);
     if (!result.ok) {
       setError(result.error);

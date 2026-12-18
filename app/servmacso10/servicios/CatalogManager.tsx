@@ -7,6 +7,7 @@ import SalePlaceField from "./SalePlaceField";
 import IncludedStockAccessories, { initialStockSelection, isOtherUnitAccessoryConflict, isStockAccessoryConflict, stockSelectionPayload, type StockAccessorySelection } from "./IncludedStockAccessories";
 import dynamic from "next/dynamic";
 import { listAdminCatalog, listStaged, markProductSold, unpublishProduct } from "../../actions";
+import { coalesceRefresh } from "./coalesceRefresh";
 import { dateInputInPeru, formatPeruDate, hasMeaningfulPeruUpdate } from "../../utils/peruTime";
 import { DeleteIcon, SellIcon } from "./ActionIcons";
 import MarketplacePreviewModal from "./MarketplacePreviewModal";
@@ -186,6 +187,9 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
   const [sortMode, setSortMode] = React.useState<SortMode>("upload");
   const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(new Set());
   const [open, setOpen] = React.useState<any | null>(null);
+  // Productos recién guardados cuya fila aún muestra datos viejos: no se reabren hasta que llegue
+  // la recarga, para no guardar encima un formulario desactualizado. El resto sigue editable.
+  const [refreshingIds, setRefreshingIds] = React.useState<Set<string>>(() => new Set());
   const [marketplaceData, setMarketplaceData] = React.useState<ReturnType<typeof generateMarketplaceData> | null>(null);
   const [soldModal, setSoldModal] = React.useState<{
     row: CatalogRow;
@@ -208,7 +212,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
 
   const refreshCatalog = React.useCallback(async () => {
     try {
-      const { items } = await listAdminCatalog();
+      const { items } = await coalesceRefresh("admin-catalog", () => listAdminCatalog());
       setItems(items.filter((item: any) => !onlyCategory || (item.category || item.staged?.category) === onlyCategory) as any);
     } catch {}
   }, [onlyCategory]);
@@ -221,7 +225,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
   React.useEffect(() => {
     const refreshInventory = async () => {
       try {
-        const res = await listStaged({ pageSize: "all" });
+        const res = await coalesceRefresh("staged-all", () => listStaged({ pageSize: "all" }));
         setInventoryRows(Array.isArray(res?.items) ? res.items : []);
       } catch {}
     };
@@ -494,9 +498,10 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                         }
                         setOpen(toStagedShape(row));
                       }}
-                      className="px-3 py-1 rounded bg-indigo-600 text-white"
+                      disabled={refreshingIds.has(String(row.staged?.id || ""))}
+                      className="px-3 py-1 rounded bg-indigo-600 text-white disabled:cursor-wait disabled:opacity-60"
                     >
-                      Editar
+                      {refreshingIds.has(String(row.staged?.id || "")) ? "Actualizando…" : "Editar"}
                     </button>
                     {row.slug && row.is_published && (
                       <a
@@ -585,9 +590,10 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                             __mergeInitialSkus: [],
                             __sealedPresets: [...inventoryRows, ...items.map((catalogRow) => catalogRow.staged).filter(Boolean)],
                           })}
-                          className="rounded bg-indigo-600 px-3 py-1 text-white"
+                          disabled={refreshingIds.has(String(linked.id || ""))}
+                          className="rounded bg-indigo-600 px-3 py-1 text-white disabled:cursor-wait disabled:opacity-60"
                         >
-                          Editar
+                          {refreshingIds.has(String(linked.id || "")) ? "Actualizando…" : "Editar"}
                         </button>
                         {linked.catalogPublic?.slug && linked.catalogPublic?.is_published && (
                           <a
@@ -664,14 +670,22 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
         <StagedPublishModal
           item={open}
           onClose={() => setOpen(null)}
-          onSaved={async (updated: any) => {
-            if (updated?.__replacedPreventa) {
-              await refreshCatalog();
-            } else {
-              await refreshCatalog();
-            }
-            window.dispatchEvent(new Event("staged-products-updated"));
+          onSaved={(updated: any) => {
+            // Se cierra en cuanto el servidor confirma el guardado; la lista se recarga detrás
+            // sin bloquear la edición de otros productos.
+            const ids = [updated?.id, open?.id, ...(Array.isArray(updated?.__mergeStagedIds) ? updated.__mergeStagedIds : [])]
+              .map((value) => String(value || "").trim())
+              .filter(Boolean);
+            setRefreshingIds((prev) => new Set([...prev, ...ids]));
             setOpen(null);
+            void refreshCatalog().finally(() => {
+              setRefreshingIds((prev) => {
+                const next = new Set(prev);
+                ids.forEach((id) => next.delete(id));
+                return next;
+              });
+            });
+            window.dispatchEvent(new Event("staged-products-updated"));
           }}
         />
       )}

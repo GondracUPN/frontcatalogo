@@ -4,17 +4,32 @@ import type { CampaignMotif } from "@/lib/campaigns";
 
 type Props = { color: string; className?: string };
 
-/** Cinta de regalo que cruza la esquina de una tarjeta, con lazo. */
-export function Ribbon({ color, className = "" }: Props) {
+/**
+ * Cinta de regalo en diagonal que envuelve la esquina superior derecha, con lazo.
+ * Va pegada a la esquina (top-0 right-0) de un contenedor con overflow-hidden: la cinta
+ * termina justo en sus bordes, así parece que lo envuelve en vez de cortarse en el aire.
+ */
+export function Ribbon({ color, edge = "rgba(255,255,255,.45)", className = "" }: Props & { edge?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 200 200" className={`pointer-events-none ${className}`}>
-      <rect x="128" y="0" width="22" height="200" fill={color} />
-      <rect x="0" y="54" width="200" height="22" fill={color} />
-      <rect x="128" y="0" width="5" height="200" fill="#000" opacity=".12" />
-      <path d="M139 65 C112 34 92 40 98 58 C103 72 124 70 139 65 Z" fill={color} stroke="#000" strokeOpacity=".15" />
-      <path d="M139 65 C168 36 188 44 181 61 C175 74 154 71 139 65 Z" fill={color} stroke="#000" strokeOpacity=".15" />
-      <path d="M139 65 L122 104 L131 100 L136 110 Z M139 65 L158 103 L149 99 L144 109 Z" fill={color} />
-      <circle cx="139" cy="65" r="8" fill={color} stroke="#000" strokeOpacity=".2" />
+    <svg aria-hidden="true" viewBox="0 0 160 160" className={`pointer-events-none drop-shadow-[0_6px_10px_rgba(0,0,0,.28)] ${className}`}>
+      {/* Cinta: de borde superior a borde derecho */}
+      <path d="M50 0 L90 0 L160 70 L160 110 Z" fill={color} />
+      <path d="M50 0 L160 110" stroke={edge} strokeWidth="2" />
+      <path d="M90 0 L160 70" stroke={edge} strokeWidth="2" />
+      <path d="M70 0 L160 90" stroke="#000" strokeOpacity=".1" strokeWidth="10" />
+      {/* Lazo sobre la cinta, orientado con ella */}
+      <g transform="translate(114 44) rotate(45)">
+        <path d="M-4 3 L-18 38 L-10 33 L-5 42 Z" fill={color} />
+        <path d="M4 3 L17 39 L9 34 L5 43 Z" fill={color} />
+        <path d="M-4 3 L-18 38 L-10 33 L-5 42 Z M4 3 L17 39 L9 34 L5 43 Z" fill="#000" opacity=".14" />
+        <path d="M0 0 C-12 -24 -46 -26 -44 -5 C-42 11 -16 9 0 0 Z" fill={color} />
+        <path d="M0 0 C12 -24 46 -26 44 -5 C42 11 16 9 0 0 Z" fill={color} />
+        <path d="M-2 -1 C-14 -13 -30 -12 -32 -5 C-24 -6 -12 -4 -2 -1 Z M2 -1 C14 -13 30 -12 32 -5 C24 -6 12 -4 2 -1 Z" fill="#000" opacity=".22" />
+        <path d="M-6 -6 C-16 -20 -36 -22 -40 -10" stroke={edge} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        <path d="M6 -6 C16 -20 36 -22 40 -10" stroke={edge} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        <rect x="-8" y="-8" width="16" height="15" rx="5" fill={color} stroke="#000" strokeOpacity=".22" />
+        <rect x="-5" y="-6" width="5" height="10" rx="2.5" fill="#fff" opacity=".22" />
+      </g>
     </svg>
   );
 }

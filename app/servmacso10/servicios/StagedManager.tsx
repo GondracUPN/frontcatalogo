@@ -7,7 +7,8 @@ import SaleClientPhoto, { type ClientPhotoUpload } from "./SaleClientPhoto";
 import SalePlaceField from "./SalePlaceField";
 import IncludedStockAccessories, { initialStockSelection, isOtherUnitAccessoryConflict, isStockAccessoryConflict, stockSelectionPayload, type StockAccessorySelection } from "./IncludedStockAccessories";
 import dynamic from "next/dynamic";
-import { deleteStaged, listStaged, markStagedProductSold } from "../../actions";
+import { deleteStaged, listAdminCatalog, listStaged, markStagedProductSold } from "../../actions";
+import { coalesceRefresh } from "./coalesceRefresh";
 import { dateInputInPeru } from "../../utils/peruTime";
 import { DeleteIcon, PublishIcon, SellIcon } from "./ActionIcons";
 import { depositLabel, emptyReservationForm, ReservationForm } from "../solicitudes/ReservationsPanel";
@@ -23,6 +24,9 @@ const reservationDay = (key: unknown) => {
 
 export default function StagedManager({ initialItems, sealedPresets = [], canDelete = true, deleteMode = "direct", search = "", onlyCategory }: { initialItems: any[]; sealedPresets?: any[]; canDelete?: boolean; deleteMode?: "direct" | "request"; search?: string; onlyCategory?: string }) {
   const [items, setItems] = React.useState<any[]>(initialItems || []);
+  // Presets de sellados: empiezan con los de la carga de la página y se recalculan cuando cambia el
+  // catálogo (antes se refrescaban porque cada publicación volvía a renderizar toda la página).
+  const [livePresets, setLivePresets] = React.useState<any[]>(sealedPresets);
   const [open, setOpen] = React.useState<null | any>(null);
   const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(new Set());
   const [soldModal, setSoldModal] = React.useState<null | {
@@ -56,13 +60,29 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
   React.useEffect(() => {
     const refreshStaged = async () => {
       try {
-        const res = await listStaged({ pageSize: "all" });
+        const res = await coalesceRefresh("staged-all", () => listStaged({ pageSize: "all" }));
         setItems((Array.isArray(res?.items) ? res.items : []).filter((item: any) => !onlyCategory || item.category === onlyCategory));
       } catch {}
     };
     window.addEventListener("staged-products-updated", refreshStaged);
     return () => window.removeEventListener("staged-products-updated", refreshStaged);
   }, [onlyCategory]);
+
+  React.useEffect(() => {
+    const refreshPresets = async () => {
+      try {
+        const [staged, catalog] = await Promise.all([
+          coalesceRefresh("staged-all", () => listStaged({ pageSize: "all" })),
+          coalesceRefresh("admin-catalog", () => listAdminCatalog()),
+        ]);
+        const stagedItems = Array.isArray(staged?.items) ? staged.items : [];
+        const catalogItems = Array.isArray(catalog?.items) ? catalog.items : [];
+        setLivePresets([...stagedItems, ...catalogItems.map((row: any) => row?.staged).filter(Boolean)]);
+      } catch {}
+    };
+    window.addEventListener("catalog-products-updated", refreshPresets);
+    return () => window.removeEventListener("catalog-products-updated", refreshPresets);
+  }, []);
 
   const costoCompra = (it: any) => {
     try {
@@ -194,7 +214,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
   const openForPublish = (it: any) => {
     setOpen({
       ...it,
-      __sealedPresets: sealedPresets,
+      __sealedPresets: livePresets,
       __mergeStock: isAccessory(it) ? undefined : 1,
       __mergeStagedIds: [],
       __mergeInitialSkus: [],

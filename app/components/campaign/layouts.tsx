@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import React from "react";
 import BrandLogo from "../BrandLogo";
+import { Garland } from "../theme/decor";
 import { CATEGORY_LABELS } from "@/lib/catalog-display";
 import { formatSoles, withIgv } from "@/lib/catalog-price";
 import { AndeanBand, GridGlow, HeartLine, Leaf, Moon, Petal, Pinstripe, Ribbon, Sparkle, SunLines } from "./motifs";
@@ -16,7 +17,7 @@ const wrap = "mx-auto w-full max-w-7xl px-4 sm:px-6";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--c-ink)]";
 const TRUST = ["Fotos reales de cada unidad", "Precio con IGV", "Recojo gratis en Surco"];
 
-function Trust({ className = "" }: { className?: string }) {
+export function Trust({ className = "" }: { className?: string }) {
   return (
     <ul className={`flex flex-wrap gap-x-5 gap-y-1.5 text-[15px] text-[color:var(--c-soft)] ${className}`}>
       {TRUST.map((fact) => (
@@ -32,6 +33,8 @@ export function SplitLayout({ c, products }: LayoutProps) {
   const dark = c.tone === "dark";
   return (
     <section style={vars(c)} className="relative overflow-hidden">
+      {/* Navidad: luces que cuelgan del borde superior del bloque principal. */}
+      {c.motif === "ribbon" && <Garland preset="navidad" accent="var(--c-accent)" />}
       {c.motif === "petal" && <Petal color="var(--c-line)" className="absolute -bottom-6 left-[46%] hidden h-64 w-48 opacity-70 lg:block" />}
       <div className={`${wrap} grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_.95fr] lg:gap-14 lg:py-20`}>
         <div className={c.mirror ? "lg:order-2" : ""}>
@@ -47,7 +50,7 @@ export function SplitLayout({ c, products }: LayoutProps) {
               <div className={`relative overflow-hidden rounded-[32px] p-3 ${dark ? "bg-[color:var(--c-surface)] ring-1 ring-[color:var(--c-line)]/40" : "bg-[color:var(--c-surface)] shadow-[0_30px_80px_rgba(60,30,10,.12)]"}`}>
                 <ProductPhoto p={main} sizes="(max-width: 1024px) 92vw, 560px" priority className="aspect-[5/4] rounded-[24px]" />
                 <Caption p={main} className="px-3 pb-2 pt-4" />
-                {c.motif === "ribbon" && <Ribbon color="var(--c-accent)" className="absolute -right-2 -top-2 h-36 w-36 sm:h-44 sm:w-44" />}
+                {c.motif === "ribbon" && <Ribbon color="var(--c-accent)" edge="var(--c-line)" className="absolute right-0 top-0 z-[2] h-32 w-32 sm:h-40 sm:w-40" />}
               </div>
               {rest.length > 0 && (
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">

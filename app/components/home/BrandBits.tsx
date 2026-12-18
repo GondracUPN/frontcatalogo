@@ -1,3 +1,5 @@
+import SeasonalLeafMark from "./SeasonalLeafMark";
+
 // Piezas de identidad de Macsomenos: la hoja del logo como sello que se
 // repite en la portada, para que el cliente reconozca la marca poco a poco.
 
@@ -15,7 +17,7 @@ export function BrandHeading({ id, title, note }: { id: string; title: string; n
   return (
     <div data-reveal>
       <h2 id={id} className="ms-h2 flex items-start gap-3 text-[color:var(--foreground)]">
-        <LeafMark className="mt-[0.2em] h-[0.8em] w-[0.8em] shrink-0" />
+        <SeasonalLeafMark className="mt-[0.2em] h-[0.8em] w-[0.8em] shrink-0" />
         <span>{title}</span>
       </h2>
       {note && <p className="mt-2 max-w-[56ch] text-[17px] leading-relaxed text-[color:var(--foreground-soft)] sm:text-lg">{note}</p>}

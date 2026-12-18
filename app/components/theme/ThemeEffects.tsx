@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { Bat, Flower, Heart, PeruFlag, Pumpkin, Snowflake, Star } from "./decor";
 
 // Partículas decorativas: SVG (nítidas, sin emojis del sistema), animadas solo
@@ -34,7 +35,14 @@ function Particle({ effect, index, size }: { effect: string; index: number; size
   }
 }
 
+// Páginas para leer (ficha de producto, carrito, pago): las partículas no deben pasar por
+// encima de títulos, precios ni botones. En pantallas anchas caen solo por los márgenes;
+// en móvil, donde no hay márgenes libres, no se muestran.
+const READING_PAGES = ["/product", "/cart", "/checkout"];
+
 export default function ThemeEffects({ effect }: { effect: string }) {
+  const pathname = usePathname() || "/";
+  const reading = READING_PAGES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const [state, setState] = React.useState<{ enabled: boolean; count: number; scale: number }>({ enabled: false, count: 0, scale: 1 });
   const [paused, setPaused] = React.useState(false);
 
@@ -43,7 +51,7 @@ export default function ThemeEffects({ effect }: { effect: string }) {
     const update = () => {
       const width = window.innerWidth;
       // Más partículas y más grandes en pantallas amplias; pocas en móviles.
-      const count = width >= 1280 ? 14 : width >= 768 ? 10 : 6;
+      const count = reading ? (width >= 1280 ? 8 : 0) : width >= 1280 ? 14 : width >= 768 ? 10 : 6;
       const scale = width >= 1280 ? 1.1 : 1;
       setState({ enabled: !media.matches, count, scale });
     };
@@ -57,11 +65,12 @@ export default function ThemeEffects({ effect }: { effect: string }) {
       window.removeEventListener("resize", update);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [reading]);
 
   const particles = React.useMemo(
     () => Array.from({ length: state.count }, (_, i) => ({
-      left: ((i * 61) % 100) + ((i * 7) % 3),
+      // En páginas de lectura: solo en el 7 % de cada lado.
+      left: reading ? (i % 2 ? 1 + ((i * 13) % 6) : 93 + ((i * 11) % 5)) : ((i * 61) % 100) + ((i * 7) % 3),
       delay: -((i * 37) % 140) / 10,
       duration: 11 + ((i * 53) % 90) / 10,
       size: Math.round((12 + ((i * 29) % 12)) * state.scale),
@@ -69,7 +78,7 @@ export default function ThemeEffects({ effect }: { effect: string }) {
       spin: i % 2 ? 1 : -1,
       opacity: 0.45 + ((i * 13) % 30) / 100,
     })),
-    [state.count, state.scale],
+    [state.count, state.scale, reading],
   );
 
   if (!state.enabled || !state.count) return null;

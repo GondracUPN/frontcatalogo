@@ -718,3 +718,192 @@ textarea:focus-visible {
     min-height: 40px;
   }
 }
+
+/* ==========================================================================
+   Portada en Navidad. Todo va bajo [data-campaign="navidad"] .ms-home: fuera de
+   la temática de Navidad la portada no cambia. Idea: cada equipo del almacén es
+   un regalo envuelto con la cinta de Macsomenos; la página alterna campos de
+   color de temporada (pino, arándano y piedra) en vez de tarjetas sobre gris.
+   ========================================================================== */
+[data-campaign="navidad"] .ms-home {
+  --xmas-pine: #0f2e22;
+  --xmas-pine-deep: #0a2219;
+  --xmas-berry: #8f0e25;
+  --xmas-red: #c8102e;
+  --xmas-gold: #e3b85c;
+  --xmas-stone: #eeebe4;
+  --xmas-snow: #fbf8f2;
+  background: var(--xmas-stone);
+}
+
+/* Títulos de sección con la letra del bloque principal, más grandes. */
+[data-campaign="navidad"] .ms-home .ms-h2 {
+  font-family: var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
+}
+
+/* Tarjetas: superficie plana sobre la piedra (sin sombra en reposo). */
+[data-campaign="navidad"] .ms-home .ms-store-card {
+  box-shadow: none;
+}
+[data-campaign="navidad"] .ms-home .ms-store-card:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Categorías envueltas para regalo: cinta arriba y lazo en el centro. */
+[data-campaign="navidad"] .ms-home-cats .ms-store-card {
+  position: relative;
+  overflow: visible;
+  padding-top: 22px;
+}
+[data-campaign="navidad"] .ms-home-cats .ms-store-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 10px;
+  border-radius: 24px 24px 0 0;
+  background: var(--xmas-red);
+}
+[data-campaign="navidad"] .ms-home-cats .ms-store-card::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 44px;
+  height: 28px;
+  transform: translateX(-50%);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 28'%3E%3Cpath d='M22 15 C15 2 2 1 3 10 C4 18 15 17 22 15Z' fill='%23c8102e'/%3E%3Cpath d='M22 15 C29 2 42 1 41 10 C40 18 29 17 22 15Z' fill='%23c8102e'/%3E%3Cpath d='M20 16 L13 27 L17 25 L19 28Z M24 16 L31 27 L27 25 L25 28Z' fill='%23a50d26'/%3E%3Cpath d='M20 13 C15 7 8 6 7 9 C11 9 16 11 20 13Z M24 13 C29 7 36 6 37 9 C33 9 28 11 24 13Z' fill='%23000' opacity='.2'/%3E%3Crect x='18' y='10' width='8' height='8' rx='3' fill='%23e3b85c'/%3E%3C/svg%3E");
+}
+[data-campaign="navidad"] .ms-home-cats .ms-store-card:hover::after {
+  transform: translateX(-50%) translateY(-3px) rotate(-4deg);
+}
+[data-campaign="navidad"] .ms-home-cats .ms-store-card .ms-leaf-sm {
+  background-color: var(--xmas-snow);
+}
+/* Ofertas: el regalo rojo con cinta dorada. */
+[data-campaign="navidad"] .ms-home-cats a[href="/ofertas"] {
+  background: var(--xmas-pine);
+}
+[data-campaign="navidad"] .ms-home-cats a[href="/ofertas"]::before {
+  background: var(--xmas-gold);
+}
+[data-campaign="navidad"] .ms-home-cats a[href="/ofertas"] .ms-leaf-sm {
+  background: var(--xmas-red);
+}
+
+/* Cuenta regresiva: campo de arándano con la cifra en dorado. */
+[data-campaign="navidad"] .ms-xmas-countdown {
+  background: var(--xmas-berry);
+  color: #fff;
+}
+[data-campaign="navidad"] .ms-xmas-number {
+  color: var(--xmas-gold);
+  font-size: clamp(96px, 14vw, 190px);
+  letter-spacing: -0.04em;
+}
+
+/* Lo más visto: campo de pino a todo el ancho. */
+[data-campaign="navidad"] .ms-home-featured {
+  margin-top: 56px;
+  padding-bottom: 72px;
+  background: var(--xmas-pine);
+}
+[data-campaign="navidad"] .ms-home-featured .ms-h2,
+[data-campaign="navidad"] .ms-home-featured h2 + p {
+  color: var(--xmas-snow);
+}
+[data-campaign="navidad"] .ms-home-featured h2 + p {
+  opacity: 0.86;
+}
+
+/* "Hola, somos Macsomenos": pino profundo con detalles dorados. */
+[data-campaign="navidad"] .ms-home-about .ms-leaf {
+  background: var(--xmas-pine-deep);
+}
+[data-campaign="navidad"] .ms-home-about dt {
+  color: var(--xmas-gold);
+}
+
+/* Así compras: campo de arándano; cada paso es una etiqueta de regalo. */
+[data-campaign="navidad"] .ms-home-steps {
+  margin-top: 72px;
+  padding-bottom: 72px;
+  background: var(--xmas-berry);
+}
+[data-campaign="navidad"] .ms-home-steps .ms-h2,
+[data-campaign="navidad"] .ms-home-steps h2 + p {
+  color: var(--xmas-snow);
+}
+[data-campaign="navidad"] .ms-home-steps li {
+  background: var(--xmas-snow);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-campaign="navidad"] .ms-home-steps li:hover {
+  transform: translateY(-3px) rotate(-0.4deg);
+}
+[data-campaign="navidad"] .ms-home-steps li > span {
+  background: var(--xmas-pine);
+  color: var(--xmas-gold);
+}
+
+/* Presupuestos y preguntas: superficies en tono nieve sobre la piedra. */
+[data-campaign="navidad"] .ms-home-budget .ms-store-card,
+[data-campaign="navidad"] .ms-home-faq .rounded-\[24px\] {
+  background: var(--xmas-snow);
+}
+[data-campaign="navidad"] .ms-home-budget .ms-store-card span:last-child {
+  color: var(--xmas-red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-campaign="navidad"] .ms-home-cats .ms-store-card::after,
+  [data-campaign="navidad"] .ms-home-steps li { transition: none; }
+  [data-campaign="navidad"] .ms-home-cats .ms-store-card:hover::after,
+  [data-campaign="navidad"] .ms-home-steps li:hover { transform: translateX(-50%); }
+}
+
+/* Bloque principal de Navidad: etiquetas de regalo que cuelgan de las luces. */
+.ms-xmas-hero .ms-gift-tag {
+  position: relative;
+  padding-top: var(--drop, 40px);
+  transform-origin: 50% 0;
+  transform: rotate(var(--tilt, 0deg));
+  animation: ms-tag-swing 5.5s ease-in-out infinite;
+}
+.ms-xmas-hero .ms-gift-tag.absolute { position: absolute; left: var(--left-lg); }
+@media (min-width: 1280px) {
+  .ms-xmas-hero .ms-gift-tag.absolute { left: var(--left-xl); }
+}
+/* El hilo, del cable de luces a la etiqueta. */
+.ms-xmas-hero .ms-gift-tag::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: calc(var(--drop, 40px) + 18px);
+  transform: translateX(-50%);
+  background: var(--c-line);
+  opacity: 0.85;
+}
+.ms-xmas-hero .ms-gift-card {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ms-xmas-hero .ms-gift-tag:hover { animation-play-state: paused; }
+.ms-xmas-hero .ms-gift-tag:hover .ms-gift-card,
+.ms-xmas-hero .ms-gift-tag:focus-visible .ms-gift-card { transform: translateY(-6px) scale(1.02); }
+.ms-xmas-hero .ms-gift-tag:focus-visible { outline: none; }
+.ms-xmas-hero .ms-gift-tag:focus-visible .ms-gift-card { outline: 3px solid var(--c-line); outline-offset: 3px; }
+@keyframes ms-tag-swing {
+  0%, 100% { transform: rotate(calc(var(--tilt, 0deg) - 1.6deg)); }
+  50% { transform: rotate(calc(var(--tilt, 0deg) + 1.6deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-xmas-hero .ms-gift-tag { animation: none; }
+  .ms-xmas-hero .ms-gift-card { transition: none; }
+}
