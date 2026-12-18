@@ -18,7 +18,11 @@ export type CatalogEvent =
   | "click_whatsapp"
   | "click_category"
   | "click_reviews"
-  | "click_deliveries";
+  | "click_deliveries"
+  | "click_cta"
+  | "click_budget"
+  | "click_delivery_quote"
+  | "click_map";
 
 type Details = Record<string, string | number | boolean | string[] | undefined | null>;
 
@@ -137,12 +141,20 @@ export function isThemePreviewContext() {
   }
 }
 
+// Versión de las mejoras activa (Experiencia de compra y SEO). En la vista
+// previa privada del administrador no se registra nada.
+let analyticsContext: { experience: string; paused: boolean } = { experience: "", paused: false };
+
+export function setAnalyticsContext(next: { experience: string; paused: boolean }) {
+  analyticsContext = next;
+}
+
 export function trackCatalogEvent(event: CatalogEvent, details: Details = {}) {
-  if (isThemePreviewContext()) return;
+  if (isThemePreviewContext() || analyticsContext.paused) return;
   if (typeof window === "undefined") return;
   // El panel interno no cuenta como tráfico de clientes.
   if (window.location.pathname.startsWith("/servmacso10")) return;
-  details = { ...campaignAttribution(), ...details, origin_page: window.location.pathname };
+  details = { ...campaignAttribution(), ...(analyticsContext.experience ? { experience: analyticsContext.experience } : {}), ...details, origin_page: window.location.pathname };
   window.dispatchEvent(new CustomEvent("macsomenos:analytics", { detail: { event, ...details } }));
   const dataLayer = (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer;
   dataLayer?.push({ event, ...details });
@@ -162,7 +174,7 @@ let landingSent = false;
 
 /** Vista de página. La primera de la visita lleva la procedencia (referente, UTM, gclid). */
 export function trackPageView() {
-  if (isThemePreviewContext()) return;
+  if (isThemePreviewContext() || analyticsContext.paused) return;
   if (typeof window === "undefined") return;
   const details: Details = {};
   if (!landingSent) {

@@ -8,6 +8,8 @@ import CookieConsent from "./components/CookieConsent";
 import PageViewTracker from "./components/PageViewTracker";
 import SiteThemeProvider from "./components/theme/SiteThemeProvider";
 import { getActiveSiteTheme } from "@/lib/site-theme";
+import ExperienceProvider from "./components/experience/ExperienceProvider";
+import { getExperience } from "@/lib/experience.server";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,7 +29,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
+const BASE_METADATA: Metadata = {
   metadataBase: new URL("https://www.macsomenos.com"),
   title: { default: "Macsomenos | Equipos Apple en Perú", template: "%s | Macsomenos" },
   description: "MacBook, iPhone, iPad y Apple Watch nuevos, Open Box y usados en Lima, Perú. Fotos reales, estado verificado, recojo en Surco y contra entrega en Lima.",
@@ -43,12 +45,18 @@ export const metadata: Metadata = {
   },
 };
 
+// La vista previa privada de «Experiencia de compra y SEO» nunca se indexa.
+export async function generateMetadata(): Promise<Metadata> {
+  const { preview } = await getExperience();
+  return preview ? { ...BASE_METADATA, robots: { index: false, follow: false } } : BASE_METADATA;
+}
+
 export const viewport: Viewport = { themeColor: "#f5f5f7" };
 
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const theme = await getActiveSiteTheme();
+  const [theme, experience] = await Promise.all([getActiveSiteTheme(), getExperience()]);
   return (
     <html lang="es">
       <body
@@ -58,9 +66,11 @@ export default async function RootLayout({
         <ClientDomCleanup />
         <NavigationProgress />
         <PageViewTracker />
-        <SiteThemeProvider initialTheme={theme}>
-          <RootShell>{children}</RootShell>
-        </SiteThemeProvider>
+        <ExperienceProvider flags={experience.flags} preview={experience.preview}>
+          <SiteThemeProvider initialTheme={theme}>
+            <RootShell>{children}</RootShell>
+          </SiteThemeProvider>
+        </ExperienceProvider>
         <CookieConsent />
       </body>
     </html>

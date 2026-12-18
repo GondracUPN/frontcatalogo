@@ -61,6 +61,7 @@ export default async function ServiciosPage({ searchParams }: { searchParams: Pr
           {(isAdmin || isExternal || kind === "team") && <a href="/servmacso10/analisis" className="bg-[#0071e3] hover:bg-[#0a84ff] text-white rounded px-4 py-2">Análisis</a>}
           {isAdmin && <a href="/servmacso10/contenidos" className="bg-gray-900 hover:bg-black text-white rounded px-4 py-2">Configurar contenidos</a>}
           {isAdmin && <a href="/servmacso10/apariencia" className="bg-gray-900 hover:bg-black text-white rounded px-4 py-2">Apariencia</a>}
+          {isAdmin && <a href="/servmacso10/configuracion/experiencia" className="bg-gray-900 hover:bg-black text-white rounded px-4 py-2">Configuración: Experiencia y SEO</a>}
           <form action={logoutAction}>
             <input type="hidden" name="next" value="/servmacso10" />
             <button className="bg-red-600 hover:bg-red-700 text-white rounded px-4 py-2">Cerrar sesión</button>
