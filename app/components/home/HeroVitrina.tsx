@@ -3,6 +3,7 @@ import { CATEGORY_LABELS } from "@/lib/catalog-display";
 import VitrinaRotator from "./VitrinaRotator";
 import { HERO_COPY } from "@/lib/store-config";
 import WhatsAppLink from "../WhatsAppLink";
+import { TrackedLink } from "./HomeCta";
 
 // Portada «La vitrina Macsomenos»: texto a la izquierda y, a la derecha, una
 // vitrina con unidades reales del inventario. Foto, condición, dato breve,
@@ -23,10 +24,14 @@ export type VitrinaUnit = {
 export default function HeroVitrina({
   units,
   inventory,
+  variant,
 }: {
   units: VitrinaUnit[];
   inventory: Array<{ key: string; total: number }>;
+  /** «commercial»: portada comercial (interruptor home). Sin ella, el hero de siempre. */
+  variant?: "commercial";
 }) {
+  const commercial = variant === "commercial";
   const main = units[0];
   const total = inventory.reduce((sum, row) => sum + row.total, 0);
   return (
@@ -42,6 +47,24 @@ export default function HeroVitrina({
               <span key={line.text} className={`block whitespace-nowrap ${line.accent ? "text-[color:var(--accent)]" : ""}`}>{line.text}</span>
             ))}
           </h1>
+          {commercial ? (
+            <>
+              <p className="mt-3 text-xl font-semibold leading-snug text-[color:var(--accent)] sm:text-2xl">Equipos Apple a buen precio en Perú.</p>
+              <p className="mt-2 max-w-[44ch] text-[15px] leading-[1.5] text-[color:var(--foreground-soft)] sm:text-lg">Encuentra MacBook, iPhone, iPad y más. Equipos nuevos, Open Box y usados con fotos reales, precios publicados y detalles de cada unidad.</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <TrackedLink href="/categorias" track={{ event: "click_cta", cta: "view_catalog", source: "hero" }} className="inline-flex min-h-11 items-center justify-center rounded-full bg-[color:var(--accent)] px-5 text-sm font-semibold text-white hover:bg-[color:var(--accent-strong)]">Ver equipos disponibles</TrackedLink>
+                <TrackedLink href="/ofertas" track={{ event: "click_cta", cta: "view_offers", source: "hero" }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-[color:var(--border-strong)] bg-white px-5 text-sm font-semibold hover:text-[color:var(--accent)]">Ver ofertas</TrackedLink>
+                <WhatsAppLink data-contact-primary source="hero" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#167344] bg-white px-5 text-sm font-semibold text-[#167344] hover:bg-[#f0faf4]" />
+              </div>
+              <ul className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[color:var(--foreground)] sm:gap-x-4 sm:text-[13px]">
+                <li>Fotos reales</li>
+                <li>Recojo gratis en Surco</li>
+                <li>Pago contraentrega en Lima</li>
+                <li>Envíos por Shalom con pago previo</li>
+              </ul>
+            </>
+          ) : (
+            <>
           <p className="mt-3 max-w-[40ch] text-base leading-[1.5] text-[color:var(--foreground-soft)] sm:text-xl">{HERO_COPY.description}</p>
           <div className="mt-5 flex flex-wrap gap-2">
             <WhatsAppLink data-contact-primary source="hero" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#167344] px-5 text-sm font-semibold text-white hover:bg-[#105c35]" />
@@ -58,6 +81,8 @@ export default function HeroVitrina({
             </li>
             <li>Contraentrega en centros comerciales de Lima</li>
           </ul>
+            </>
+          )}
         </div>
 
         {main ? (

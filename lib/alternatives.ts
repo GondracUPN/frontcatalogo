@@ -37,7 +37,7 @@ function modelKey(title: string) {
   return title.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-export function pickAlternatives(current: any, rows: any[], excludeSlugs: string[], limit = 4): Alternative[] {
+export function pickAlternatives(current: any, rows: any[], excludeSlugs: string[], limit = 4, options: { similarPrice?: boolean } = {}): Alternative[] {
   const exclude = new Set([String(current?.slug || ""), ...excludeSlugs.map(String)]);
   const base = catalogFacts(current);
   const basePrice = catalogPrice(current).price;
@@ -85,5 +85,12 @@ export function pickAlternatives(current: any, rows: any[], excludeSlugs: string
   const nearPrice = (e: (typeof pool)[number]) => basePrice <= 0 || e.price <= basePrice * 1.35;
   if (baseRam > 0) take(cheapest(pool.filter((e) => e.ram > baseRam && nearPrice(e))), "Más memoria RAM");
   if (baseStorage > 0) take(cheapest(pool.filter((e) => e.storage > baseStorage && nearPrice(e))), "Más almacenamiento");
+  // Fichas optimizadas: completa con equipos disponibles de precio similar (±25 %).
+  if (options.similarPrice && basePrice > 0) {
+    const similar = pool
+      .filter((e) => !used.has(String(e.row.slug)) && Math.abs(e.price - basePrice) <= basePrice * 0.25)
+      .sort((a, b) => Math.abs(a.price - basePrice) - Math.abs(b.price - basePrice));
+    for (const entry of similar) take(entry, "Precio similar");
+  }
   return chosen;
 }

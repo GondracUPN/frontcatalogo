@@ -18,7 +18,8 @@
     "postinstall": "npm run prepare:photo-editor",
     "prebuild": "npm run prepare:photo-editor",
     "test:photos": "node scripts/test-photo-routes.js && node scripts/test-photo-editor.js",
-    "test:sales-analytics": "node scripts/test-seller-analytics.js"
+    "test:sales-analytics": "node scripts/test-seller-analytics.js",
+    "test:experience": "node scripts/run-ts.mjs scripts/test-experience.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.9.5",

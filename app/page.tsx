@@ -3,10 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 import DeliveryPreview from "./components/home/DeliveryPreview";
 import { WAREHOUSE_ADDRESS, WAREHOUSE_MAP_URL } from "@/lib/help-content";
-import { getClientPurchases, getHomeCatalog } from "./actions";
+import { getClientPurchases, getHomeCatalog, listCatalog } from "./actions";
 import { ClientDeliveriesHome } from "./components/ClientDeliveries";
 import { FaqEntry } from "./preguntas-frecuentes/FaqBrowser";
-import { FAQ_ITEMS, HOME_FAQ_IDS } from "@/lib/help-content";
+import { FAQ_ITEMS, HOME_FAQ_IDS, faqItemsFor, homeFaqIdsFor } from "@/lib/help-content";
+import { getExperienceFlags } from "@/lib/experience.server";
+import { budgetRangeCounts, macbookDeals } from "@/lib/home-deals";
+import BudgetRanges from "./components/home/BudgetRanges";
+import { LocationSection, MacbookDealsSection, OffersSection, WhySection, rowToUnit } from "./components/home/HomeCommercial";
 import HomeViewTracker from "./components/HomeViewTracker";
 import CampaignHero from "./components/campaign/CampaignHero";
 import type { HeroProduct } from "./components/campaign/parts";
@@ -36,6 +40,17 @@ const STORE_JSON_LD = {
   hasMap: WAREHOUSE_MAP_URL,
   areaServed: { "@type": "Country", name: "Perú" },
 };
+// Portada comercial: tienda de electrónica con dirección completa, sin un
+// priceRange genérico («S/») ni horarios, coordenadas o reseñas no verificadas.
+const { priceRange: _unusedPriceRange, ...STORE_WITHOUT_RANGE } = STORE_JSON_LD;
+void _unusedPriceRange;
+const COMMERCIAL_STORE_JSON_LD = {
+  ...STORE_WITHOUT_RANGE,
+  "@type": "ElectronicsStore",
+  description: "Tienda de equipos Apple en Perú: MacBook, iPhone, iPad, Apple Watch, Mac mini, AirPods y accesorios nuevos, Open Box y usados, con fotos reales y precios con IGV.",
+  address: { ...STORE_JSON_LD.address },
+  contactPoint: { "@type": "ContactPoint", telephone: "+51976283856", contactType: "sales", areaServed: "PE", availableLanguage: "es" },
+};
 import StoreProductCard, { batteryLine, specLine, type StoreUnit } from "./components/home/StoreProductCard";
 import Reveal from "./components/home/Reveal";
 import { BrandHeading, LeafMark } from "./components/home/BrandBits";
@@ -48,7 +63,19 @@ import { WHATSAPP_DISPLAY, whatsappUrl, GENERAL_WHATSAPP_MESSAGE } from "@/lib/s
 export const revalidate = 300;
 
 // Canonical solo para el home: en el layout raíz lo heredaban todas las páginas sin canonical propio.
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+const COMMERCIAL_TITLE = "MacBook y equipos Apple a buen precio en Perú | MACSOMENOS";
+const COMMERCIAL_DESCRIPTION = "Compara MacBook, iPhone, iPad y Apple Watch nuevos, Open Box y usados. Fotos reales, precios con IGV, recojo en Surco y entregas en Lima.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const flags = await getExperienceFlags();
+  if (!flags.home) return { alternates: { canonical: "/" } };
+  return {
+    title: { absolute: COMMERCIAL_TITLE },
+    description: COMMERCIAL_DESCRIPTION,
+    alternates: { canonical: "/" },
+    openGraph: { title: COMMERCIAL_TITLE, description: COMMERCIAL_DESCRIPTION, url: "/" },
+  };
+}
 
 type HomeRow = Awaited<ReturnType<typeof getHomeCatalog>>["items"][number];
 
@@ -94,8 +121,10 @@ function toUnit(row: HomeRow): StoreUnit {
 
 
 export default async function Home() {
+  const flags = await getExperienceFlags();
   let catalogUnavailable = false;
   const clientPurchasesPromise = getClientPurchases();
+  const fullCatalogPromise = flags.home ? listCatalog().then((res) => res?.items ?? []).catch(() => [] as any[]) : null;
   const { items: available, featured, promotions, categories, budgets } = await getHomeCatalog().catch(() => {
     catalogUnavailable = true;
     return {
@@ -145,15 +174,7 @@ export default async function Home() {
   const homeFaq = HOME_FAQ_IDS.map((id) => FAQ_ITEMS.find((item) => item.id === id)).filter((item): item is (typeof FAQ_ITEMS)[number] => Boolean(item));
   const whatsapp = whatsappUrl(GENERAL_WHATSAPP_MESSAGE);
 
-  return (
-    <div className="ms-home pb-8">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD).replace(/</g, "\\u003c") }} />
-      <HomeViewTracker />
-
-      <CampaignHero products={heroProducts} promotions={heroPromotions}>
-        <HeroVitrina units={vitrina} inventory={categories} />
-      </CampaignHero>
-
+  const categoriesSection = (
       <section className="ms-home-cats px-4 pt-8 sm:px-6">
 
         <nav id="equipos" aria-label="Categorías" className="mx-auto max-w-7xl scroll-mt-24">
@@ -179,10 +200,9 @@ export default async function Home() {
           </ul>
         </nav>
       </section>
-
-      <ChristmasCountdown whatsapp={whatsapp} />
-
-      {shelfUnits.length > 0 && (
+  );
+  const featuredShelf = (
+    shelfUnits.length > 0 ? (
         <Reveal aria-labelledby="featured-title" className="ms-home-featured px-4 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto max-w-7xl">
             <BrandHeading id="featured-title" title="Los más vistos" note="Los equipos que más están mirando nuestros clientes este mes, con su condición y su batería a la vista." />
@@ -195,7 +215,98 @@ export default async function Home() {
             </ul>
           </div>
         </Reveal>
-      )}
+    ) : null
+  );
+  const latestShelf = (
+    <Reveal aria-labelledby="latest-title" className="ms-home-latest px-4 pt-14 sm:px-6 sm:pt-20">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <BrandHeading id="latest-title" title="Recién llegados al almacén" />
+            <Link href="/novedades" className="inline-flex min-h-11 items-center text-[17px] font-semibold text-[color:var(--accent)] hover:underline">Ver todas las novedades →</Link>
+          </div>
+          {recentUnits.length ? (
+            <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+              {recentUnits.map((unit, index) => (
+                <li key={unit.slug} data-reveal style={{ "--reveal-order": index % 4 } as React.CSSProperties}>
+                  <StoreProductCard unit={unit} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p role={catalogUnavailable ? "alert" : undefined} className="mt-8 rounded-[24px] bg-white p-8 text-[17px]">
+              {catalogUnavailable ? "El catálogo no está disponible temporalmente." : "Por ahora no hay equipos para mostrar."}{" "}
+              <Link className="font-semibold text-[color:var(--accent)] hover:underline" href="/contact">Consulta por WhatsApp</Link>.
+            </p>
+          )}
+        </div>
+      </Reveal>
+  );
+
+  if (flags.home) {
+    const fullCatalog = (await fullCatalogPromise) ?? [];
+    const dealUnits = macbookDeals(fullCatalog, 4).map(rowToUnit).filter((unit) => unit.image);
+    const offerUnits = (promotions ?? []).filter((row) => row.image).slice(0, 4).map((row) => toUnit(row as HomeRow));
+    const budgetRanges = budgetRangeCounts(fullCatalog);
+    const faqIds = homeFaqIdsFor(flags);
+    const faqItems = faqItemsFor(flags);
+    const commercialFaq = faqIds.map((id) => faqItems.find((item) => item.id === id)).filter((item): item is (typeof FAQ_ITEMS)[number] => Boolean(item));
+    return (
+      <div className="ms-home pb-8">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(COMMERCIAL_STORE_JSON_LD).replace(/</g, "\\u003c") }} />
+        <HomeViewTracker />
+
+        <CampaignHero products={heroProducts} promotions={heroPromotions}>
+          <HeroVitrina units={vitrina} inventory={categories} variant="commercial" />
+        </CampaignHero>
+
+        {categoriesSection}
+
+        <ChristmasCountdown whatsapp={whatsapp} />
+
+        <MacbookDealsSection units={dealUnits} />
+        <OffersSection units={offerUnits} />
+        <BudgetRanges ranges={budgetRanges.map(({ key, label, count, href }) => ({ key, label, count, href }))} />
+        {featuredShelf}
+        {latestShelf}
+        <WhySection />
+
+        <DeliveryPreview items={clientPurchases.slice(0, 3)} />
+        <GoogleReviews />
+        <ClientDeliveriesHome items={clientPurchases} />
+
+        <section aria-labelledby="faq-title" className="ms-home-faq px-4 pt-14 sm:px-6 sm:pt-20">
+          <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-14">
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <BrandHeading id="faq-title" title="Antes de comprar" note="Las dudas más comunes sobre el estado, el precio y la entrega de los equipos." />
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href="/preguntas-frecuentes" className="inline-flex min-h-12 items-center rounded-full bg-[color:var(--foreground)] px-6 font-semibold text-white hover:bg-[color:var(--accent-strong)]">Ver todas las preguntas</Link>
+              </div>
+            </div>
+            <div className="rounded-[24px] bg-white px-5 sm:px-7">
+              {commercialFaq.map((item, index) => <FaqEntry key={item.id} item={item} defaultOpen={index === 0} />)}
+            </div>
+          </div>
+        </section>
+
+        <LocationSection delivery={flags.delivery} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="ms-home pb-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD).replace(/</g, "\\u003c") }} />
+      <HomeViewTracker />
+
+      <CampaignHero products={heroProducts} promotions={heroPromotions}>
+        <HeroVitrina units={vitrina} inventory={categories} />
+      </CampaignHero>
+
+      {categoriesSection}
+
+      <ChristmasCountdown whatsapp={whatsapp} />
+
+      {featuredShelf}
 
       <DeliveryPreview items={clientPurchases.slice(0, 3)} />
       <GoogleReviews />
@@ -235,28 +346,7 @@ export default async function Home() {
         </div>
       </Reveal>
 
-      <Reveal aria-labelledby="latest-title" className="ms-home-latest px-4 pt-14 sm:px-6 sm:pt-20">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <BrandHeading id="latest-title" title="Recién llegados al almacén" />
-            <Link href="/novedades" className="inline-flex min-h-11 items-center text-[17px] font-semibold text-[color:var(--accent)] hover:underline">Ver todas las novedades →</Link>
-          </div>
-          {recentUnits.length ? (
-            <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-              {recentUnits.map((unit, index) => (
-                <li key={unit.slug} data-reveal style={{ "--reveal-order": index % 4 } as React.CSSProperties}>
-                  <StoreProductCard unit={unit} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p role={catalogUnavailable ? "alert" : undefined} className="mt-8 rounded-[24px] bg-white p-8 text-[17px]">
-              {catalogUnavailable ? "El catálogo no está disponible temporalmente." : "Por ahora no hay equipos para mostrar."}{" "}
-              <Link className="font-semibold text-[color:var(--accent)] hover:underline" href="/contact">Consulta por WhatsApp</Link>.
-            </p>
-          )}
-        </div>
-      </Reveal>
+      {latestShelf}
 
       <Reveal aria-labelledby="steps-title" className="ms-home-steps px-4 pt-14 sm:px-6 sm:pt-20">
         <div className="mx-auto max-w-7xl">

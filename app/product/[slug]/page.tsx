@@ -25,6 +25,11 @@ import { formatWarrantyDate, warrantyStatus } from "@/lib/warranty";
 import { dateInputInPeru } from "@/app/utils/peruTime";
 import type { Metadata } from "next";
 import ThemedSaleBadge from "@/app/components/theme/ThemedSaleBadge";
+import DeliveryOptions from "@/app/components/DeliveryOptions";
+import ProductFaq, { RecommendedFor } from "@/app/components/ProductFaq";
+import { getExperienceFlags } from "@/lib/experience.server";
+import { promoLabelFor } from "@/lib/catalog-price";
+import { faqJsonLd, productBrand, productFaq, productJsonLd, productSeoDescription, productSeoTitle, recommendedFor, type ProductSeoInput } from "@/lib/product-seo";
 
 export const revalidate = 300;
 
@@ -38,7 +43,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const { item } = await getCatalogItem(slug).catch(() => ({ item: null as any }));
+  const [{ item }, flags] = await Promise.all([getCatalogItem(slug).catch(() => ({ item: null as any })), getExperienceFlags()]);
   if (!item) return { title: "Equipo no disponible", robots: { index: false } };
   const baseName = String(item.product?.title || item.staged?.title || "Equipo Apple");
   // SEO: el título y la descripción incluyen la condición, el precio total y
@@ -60,6 +65,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // Una unidad vendida o reservada no se ofrece en buscadores; su URL sigue
   // abriendo (enlaces compartidos) con alternativas disponibles.
   const notForSale = item.availability === "sold" || item.availability === "reserved";
+  if (flags.productPages) {
+    // Fichas optimizadas: título y descripción generados con los datos reales de la unidad.
+    const seo = seoInputFor(item, metaCondition, conditionText, metaPrice, metaIphone);
+    const seoTitle = productSeoTitle(seo);
+    const seoDescription = productSeoDescription(seo);
+    return { title: { absolute: seoTitle }, description: seoDescription, alternates: { canonical: url }, ...(notForSale ? { robots: { index: false, follow: true } } : {}), openGraph: { title: seoTitle, description: seoDescription, url, images: item.images?.[0] ? [{ url: item.images[0] }] : undefined } };
+  }
   return { title, description, alternates: { canonical: url }, ...(notForSale ? { robots: { index: false, follow: true } } : {}), openGraph: { title, description, url, images: item.images?.[0] ? [{ url: item.images[0] }] : undefined } };
 }
 
@@ -81,6 +93,44 @@ function unitSpecs(item: any) {
     iphoneModel: product?.iphone_model || staged?.iphone_model || notes?.iphoneModel || "",
     iphoneNumber: product?.iphone_number ?? staged?.iphone_number ?? notes?.iphoneNumber,
     storageGb: product?.storage_gb ?? staged?.storage_gb ?? notes?.storageGb ?? notes?.storage,
+  };
+}
+
+// Datos reales que alimentan el título, la descripción y las preguntas de las fichas optimizadas.
+function seoInputFor(item: any, condition: string, conditionLabel: string, price: number, builtTitle = ""): ProductSeoInput {
+  const category = String(item.category || item.staged?.category || item.product?.category || "").toLowerCase();
+  const specs = unitSpecs(item);
+  const notes = specs.notes || {};
+  const product = item.product || {};
+  const staged = item.staged || {};
+  const usedUnit = isUsedCondition(condition);
+  const batteryApplies = usedUnit && ["macbook", "ipad", "iphone"].includes(category);
+  const detailPhotos = new Set([
+    ...(Array.isArray(notes?.detailImages) ? notes.detailImages : []),
+    ...(Array.isArray(notes?.detailPhotos) ? notes.detailPhotos : []),
+    ...(Array.isArray(specs.det?.detailImages) ? specs.det.detailImages : []),
+  ].map((value: unknown) => String(value || "").trim()).filter(Boolean));
+  const saleType = catalogPrice(item).saleType;
+  const watchTitle = category === "watch" ? buildAppleWatchTitle({ type: notes?.watchType || "", series: notes?.watchSeries || "", version: notes?.watchVersion || "", size: notes?.watchSize || specs.det?.["tamaño"] || "", connection: notes?.watchConnection || "" }) : "";
+  return {
+    title: String(product?.title || staged?.title || "Equipo Apple"),
+    builtTitle: builtTitle || watchTitle || undefined,
+    category,
+    processor: String(specs.det?.procesador || ""),
+    ram: specs.ramVal,
+    storage: specs.almVal || formatStorageDisplay(specs.storageGb),
+    color: specs.colorCap,
+    condition: conditionLabel || String(condition || ""),
+    price,
+    batteryHealth: product?.battery_health ?? staged?.battery_health ?? notes?.batteryHealth ?? notes?.bateria?.salud,
+    batteryCycles: product?.battery_cycles ?? staged?.battery_cycles ?? notes?.batteryCycles ?? notes?.bateria?.ciclos,
+    batteryApplies,
+    cyclesApply: batteryApplies && (category !== "iphone" || Number(specs.iphoneNumber) >= 15),
+    detailPhotoCount: detailPhotos.size,
+    seller: item.seller || null,
+    availability: String(item.availability || ""),
+    isPreorder: saleType === "PREVENTA",
+    isAccessory: isAccessory(item),
   };
 }
 
@@ -165,6 +215,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // la página en caché (ISR) espera a ambos, y en serie sumaban dos viajes a la API.
   // Es el catálogo completo, una sola entrada de caché compartida por todas las fichas.
   const catalogPromise = listCatalog().catch(() => null);
+  const flagsPromise = getExperienceFlags();
   let item: any;
   try {
     ({ item } = await getCatalogItem(slug));
@@ -176,6 +227,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // Slug antiguo (sufijo -svc-N): redirige al vigente. Una página en caché no
   // conoce la query de cada visita, por eso esa redirección ya no la conserva.
   if (item.slug && item.slug !== slug) redirect(`/product/${item.slug}`);
+  const flags = await flagsPromise;
 
   const images: string[] = Array.isArray(item.images) && item.images.length ? item.images : Array.isArray(item.staged?.images) ? item.staged.images : [];
   const category = String(item.category || item.staged?.category || item.product?.category || "").toLowerCase();
@@ -395,7 +447,21 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const galleryDetailImages = detailImages.filter((src) => !images.includes(src));
   // En una unidad vendida o reservada solo se ofrecen las demás.
   const units = notForSale ? allUnits.filter((variant: any) => variant.slug !== (item.slug || slug)) : allUnits;
-  const structuredProduct = {
+  const productUrlAbs = `https://www.macsomenos.com/product/${encodeURIComponent(item.slug || slug)}`;
+  const seoInput = flags.productPages ? seoInputFor(item, productCondition, conditionInfo(productCondition)?.label || "", price, iphoneTitle) : null;
+  const structuredProduct = seoInput ? productJsonLd({
+    // Nombre con configuración y color, igual que el título de la ficha.
+    name: productSeoTitle(seoInput).replace(/ \| MACSOMENOS$/, "").replace(/ en Lima$/, ""),
+    url: productUrlAbs,
+    images,
+    sku,
+    description: productDescription || undefined,
+    brand: productBrand(titleFallback, category, isAccessory(item)),
+    price,
+    availability,
+    conditionKey: conditionInfo(productCondition)?.key || null,
+    seller: item.seller || null,
+  }) : {
     "@context": "https://schema.org",
     "@type": "Product",
     name: title,
@@ -482,13 +548,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     usedUnit && !observations.length && !detailImages.length ? { label: "Estética", value: "Sin observaciones registradas" } : null,
     hasWarranty ? { label: hasAppleWarranty && !warrantyExpired ? "Garantía de Apple" : "Garantía", value: (warrantyDisplay || "Con garantía").replace(/^Garantía limitada de Apple\s*·\s*/i, "") } : null,
   ] as Array<DetailRow | null>).filter((row): row is DetailRow => Boolean(row && row.value));
-  const badges = productBadges({ condition: productCondition, saleType, promoLabel, availability });
+  const badges = productBadges({ condition: productCondition, saleType, promoLabel: promoLabelFor(promoLabel, price, compareAt, flags.pricing), availability });
+  // Fichas optimizadas: recomendación y preguntas con los datos reales de esta unidad.
+  const recommendation = seoInput ? recommendedFor(seoInput) : "";
+  const faqEntries = seoInput ? productFaq({
+    ...seoInput,
+    accessoriesText,
+    usedUnit,
+    hasAppleWarranty: hasAppleWarranty && !warrantyExpired,
+    warrantyText: hasAppleWarranty && !warrantyExpired ? (warrantyDisplay || "").replace(/^Garantía limitada de Apple\s*·\s*/i, "") : "",
+  }) : [];
+  const faqLd = flags.productPages ? faqJsonLd(faqEntries) : null;
+  const deliveryProduct = { title, sku, slug: item.slug || slug };
 
   return (
     <div className="route-enter overflow-x-clip px-2 pb-28 pt-4 sm:px-4 sm:pb-14 sm:pt-6">
       <div className="mx-auto min-w-0 max-w-7xl">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProduct).replace(/</g, "\\u003c") }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, "\\u003c") }} />
+        {faqLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, "\\u003c") }} />}
         <nav aria-label="Ruta de navegación" className="mb-4 px-2 text-sm text-[color:var(--foreground-soft)]"><Link href="/">Inicio</Link><span aria-hidden="true"> / </span><Link href={`/c/${category || "otros"}`}>{categoryLabel(category)}</Link><span aria-hidden="true"> / </span><span aria-current="page">{title}</span></nav>
         <ProductViewTracker
           productId={productId}
@@ -527,6 +605,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                       ? "Ya no se puede solicitar. Te mostramos otras unidades y equipos disponibles."
                       : "Tiene una solicitud en curso y por ahora no se puede solicitar. Si se libera, volverá a estar disponible."}
                   </p>
+                  {flags.productPages && category && <Link href={`/c/${category}`} className="mt-3 inline-flex min-h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-100">Ver {categoryLabel(category)} disponibles</Link>}
                 </div>
               ) : (
                 <div>
@@ -581,7 +660,17 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 </div>
               )}
 
-              {!notForSale && (
+              {!notForSale && flags.delivery && (
+                <>
+                  <DeliveryOptions product={deliveryProduct} seller={item.seller || null} />
+                  <ul className="grid gap-1.5 text-sm text-[color:var(--foreground-soft)]">
+                    <li>Solicitas sin pagar: confirmamos la disponibilidad por WhatsApp.</li>
+                    <li><a href="#condiciones" className="font-semibold text-[color:var(--accent-strong)] hover:underline">Garantía, pagos y entregas</a></li>
+                  </ul>
+                </>
+              )}
+
+              {!notForSale && !flags.delivery && (
                 <ul className="grid gap-1.5 border-t border-[color:var(--border)] pt-4 text-sm text-[color:var(--foreground-soft)]">
                   <li>Solicitas sin pagar: confirmamos la disponibilidad por WhatsApp.</li>
                   {/* Producto de otro vendedor: solo su punto de recojo, si lo configuró; nunca el almacén de Macsomenos. */}
@@ -607,12 +696,16 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {/* NIVEL B: ficha completa de esta unidad (se adapta a lo registrado). */}
         <UnitDetails specs={specRows} condition={conditionRows} photoCount={galleryPrimaryCount + galleryDetailImages.length} />
 
+        {recommendation && <RecommendedFor text={recommendation} />}
+
         {/* Condiciones generales de la tienda (la garantía de esta unidad ya figura en sus características). */}
         <div id="condiciones" className="mt-6 scroll-mt-24">
-          <PurchaseInformation category={category} seller={item.seller || null} />
+          <PurchaseInformation category={category} seller={item.seller || null} extendedDelivery={flags.delivery} />
         </div>
 
-        {category && <Suspense fallback={null}><ProductAlternatives item={item} category={category} catalog={catalogPromise} excludeSlugs={allUnits.map((variant: any) => String(variant.slug))} /></Suspense>}
+        {faqEntries.length > 0 && <ProductFaq entries={faqEntries} />}
+
+        {category && <Suspense fallback={null}><ProductAlternatives item={item} category={category} catalog={catalogPromise} excludeSlugs={allUnits.map((variant: any) => String(variant.slug))} optimized={flags.productPages} igvFirst={flags.pricing} /></Suspense>}
       </div>
       {!notForSale && !accessoryPack && <MobileProductAction productId={productId} product={{ title, sku, slug: item.slug || slug, price, condition: productCondition, seller: item.seller || null, variant: variantOptionLabel({ color: colorCap, ram: ramVal, storage: almVal || formatStorageDisplay(storageGb), batteryHealth, batteryCycles }) }} />}
     </div>
