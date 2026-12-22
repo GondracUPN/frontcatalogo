@@ -41,7 +41,12 @@ async function main() {
     assert.equal(data.displaySku, 'ACC-374');
     assert.equal(data.sku, 'ACC-374', 'envía el código comercial a Facebook');
     assert.equal(data.estadoMarketplace, state === 'Sellado' ? 'Nuevo' : 'Usado: como nuevo');
-    assert.doesNotMatch(JSON.stringify(data), /costo|garantía|No incluye|No cuenta|No incluye: caja/i);
+    assert.match(data.descripcion, /tarjeta de crédito \+4% de comisión/);
+    assert.match(data.descripcion, /Contraentrega GRATIS en Almacén en Surco/);
+    const deliveryCost = 'Contraentrega en Centros Comerciales u otros puntos tiene costo adicional';
+    assert.ok(data.descripcion.includes(deliveryCost));
+    // Fuera de esa línea, «costo» sigue prohibido: no debe filtrarse el costo de compra.
+    assert.doesNotMatch(JSON.stringify(data).replace(deliveryCost, ''), /costo|garantía|No incluye|No cuenta|No incluye: caja/i);
   }
   // El nombre del accesorio puede mencionar equipos sin activar su plantilla.
   const charger = generateMarketplaceData({ sku: 'a', category: 'accesorios', title: 'Cargador MacBook Pro', price: 65, product_condition: 'Usado' });

@@ -29,7 +29,7 @@ export const MACBOOK_INSPECTION = [
 
 export const PAYMENT_METHODS = [
   "Aceptamos transferencias a BCP, Interbank y BBVA.",
-  "También aceptamos tarjeta de crédito con una comisión de 3.5%. La comisión se coordina antes del pago y no está incluida automáticamente en los precios mostrados.",
+  "También aceptamos tarjeta de crédito con una comisión de 4%. La comisión se coordina antes del pago y no está incluida automáticamente en los precios mostrados.",
 ] as const;
 
 export const WAREHOUSE_MAP_URL = "https://maps.app.goo.gl/ttGMLJEKx4LEwNet6";
