@@ -16,7 +16,7 @@ import { orderProducts, Caption, Ctas, EmptyVisual, Eyebrow, hasDiscount, Headli
 
 const wrap = "mx-auto w-full max-w-7xl px-4 sm:px-6";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--c-ink)]";
-const TRUST = ["Fotos reales de cada unidad", "Precio con IGV", "Recojo gratis en Surco"];
+const TRUST = ["Fotos reales de cada unidad", "1 año de garantía en sellados", "Precio con IGV", "Recojo gratis en Surco"];
 
 export function Trust({ className = "" }: { className?: string }) {
   return (

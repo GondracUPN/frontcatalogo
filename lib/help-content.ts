@@ -19,6 +19,9 @@ export const PURCHASE_STEPS = [
 export const MACSOMENOS_WARRANTY =
   "Durante 6 meses cubre únicamente que el equipo no sea bloqueado por una cuenta de iCloud ajena.";
 
+/** Garantía de los equipos nuevos: la registra cada ficha como «1 año de garantía». */
+export const SEALED_WARRANTY = "Los equipos Apple nuevos y sellados tienen 1 año de garantía limitada de Apple.";
+
 export function warrantyExclusion(category = "") {
   return `No cubre bloqueos ocasionados por la cuenta o las credenciales del propio comprador, como olvidar su contraseña${category === "macbook" ? ", ni problemas relacionados con FileVault" : ""}.`;
 }
@@ -153,14 +156,14 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "garantia-macsomenos",
     topic: "garantia",
-    question: "¿Qué cubre la garantía de Macsomenos?",
-    answer: [MACSOMENOS_WARRANTY, warrantyExclusion(), "En MacBook tampoco cubre problemas relacionados con FileVault."],
+    question: "¿Qué garantía tienen los equipos?",
+    answer: [SEALED_WARRANTY, `En los usados y Open Box, la garantía es de Macsomenos: ${MACSOMENOS_WARRANTY.charAt(0).toLowerCase()}${MACSOMENOS_WARRANTY.slice(1)}`, warrantyExclusion(), "En MacBook tampoco cubre problemas relacionados con FileVault."],
   },
   {
     id: "garantia-apple",
     topic: "garantia",
     question: "¿El equipo tiene garantía de Apple?",
-    answer: ["Depende de cada unidad. Cuando un equipo conserva la garantía limitada de Apple, su ficha lo indica con la fecha de vencimiento."],
+    answer: ["Sí, en los equipos Apple nuevos y sellados: 1 año. En los usados y Open Box depende de cada unidad: si conserva la garantía de Apple, su ficha lo indica con la fecha de vencimiento."],
   },
   {
     id: "devoluciones",

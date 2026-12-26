@@ -70,7 +70,7 @@ export const revalidate = 300;
 
 // Canonical solo para el home: en el layout raíz lo heredaban todas las páginas sin canonical propio.
 const COMMERCIAL_TITLE = "MacBook y equipos Apple a buen precio en Perú | MACSOMENOS";
-const COMMERCIAL_DESCRIPTION = "Compara MacBook, iPhone, iPad y Apple Watch nuevos, Open Box y usados. Fotos reales, precios con IGV, recojo en Surco y entregas en Lima.";
+const COMMERCIAL_DESCRIPTION = "MacBook, iPhone, iPad y Apple Watch usados, Open Box y sellados con 1 año de garantía. Fotos reales, precios con IGV, recojo en Surco y entregas en Lima.";
 
 export const metadata: Metadata = pageMetadata({ title: COMMERCIAL_TITLE, absolute: true, description: COMMERCIAL_DESCRIPTION, path: "/" });
 

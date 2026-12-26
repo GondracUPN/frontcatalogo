@@ -76,7 +76,7 @@ export function OffersSection({ units }: { units: StoreUnit[] }) {
 }
 
 const WHY = [
-  ["Buenos precios", "Encuentra diferentes alternativas para distintos presupuestos."],
+  ["1 año de garantía", "En todos los equipos Apple sellados. En usados y Open Box, la ficha indica su cobertura."],
   ["Fotos reales", "Revisa el estado estético del equipo que recibirás."],
   ["Información transparente", "Consulta las características, condición y accesorios incluidos."],
   ["Recojo en Surco", "Coordina el recojo gratuito de tu compra en nuestro almacén."],
