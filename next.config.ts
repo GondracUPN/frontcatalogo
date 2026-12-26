@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/accesorios", destination: "/c/accesorios", permanent: true },
       { source: "/ayuda", destination: "/preguntas-frecuentes", permanent: true },
+      // La política de cookies es ahora una sección de la de privacidad.
+      { source: "/cookies", destination: "/privacidad", permanent: true },
       { source: "/checkout", destination: "/cart", permanent: false },
       { source: "/login", destination: "/servmacso10", permanent: false },
     ];

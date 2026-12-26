@@ -9,6 +9,7 @@ import { FaqEntry } from "./preguntas-frecuentes/FaqBrowser";
 import { FAQ_ITEMS, HOME_FAQ_IDS, faqItemsFor, homeFaqIdsFor } from "@/lib/help-content";
 import { getExperienceFlags } from "@/lib/experience.server";
 import { budgetRangeCounts, macbookDeals } from "@/lib/home-deals";
+import { pageMetadata } from "@/lib/seo-metadata";
 import BudgetRanges from "./components/home/BudgetRanges";
 import { LocationSection, MacbookDealsSection, OffersSection, WhySection, rowToUnit } from "./components/home/HomeCommercial";
 import HomeViewTracker from "./components/HomeViewTracker";
@@ -16,40 +17,45 @@ import CampaignHero from "./components/campaign/CampaignHero";
 import type { HeroProduct } from "./components/campaign/parts";
 import HeroVitrina, { type VitrinaUnit } from "./components/home/HeroVitrina";
 import ChristmasCountdown from "./components/home/ChristmasCountdown";
+import NewYearGrapes from "./components/home/NewYearGrapes";
+import NewYearBlock from "./components/home/NewYearBlock";
 
-// Ficha de negocio local para Google (tienda física en Surco, ventas en todo el Perú).
+// Ficha del negocio para Google: dirección completa, sin priceRange genérico
+// («S/»), horarios, coordenadas ni reseñas no verificadas.
 const STORE_JSON_LD = {
   "@context": "https://schema.org",
-  "@type": "Store",
-  "@id": "https://www.macsomenos.com/#store",
-  name: "Macsomenos",
-  url: "https://www.macsomenos.com",
-  logo: "https://www.macsomenos.com/logo.png",
-  image: "https://www.macsomenos.com/logo.png",
-  description: "Venta de MacBook, iPhone, iPad y Apple Watch nuevos, Open Box y usados en Lima, Perú.",
-  telephone: "+51976283856",
-  priceRange: "S/",
-  currenciesAccepted: "PEN",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Jr. Ganimedes 245",
-    addressLocality: "Santiago de Surco",
-    addressRegion: "Lima",
-    addressCountry: "PE",
-  },
-  hasMap: WAREHOUSE_MAP_URL,
-  areaServed: { "@type": "Country", name: "Perú" },
-};
-// Portada comercial: tienda de electrónica con dirección completa, sin un
-// priceRange genérico («S/») ni horarios, coordenadas o reseñas no verificadas.
-const { priceRange: _unusedPriceRange, ...STORE_WITHOUT_RANGE } = STORE_JSON_LD;
-void _unusedPriceRange;
-const COMMERCIAL_STORE_JSON_LD = {
-  ...STORE_WITHOUT_RANGE,
-  "@type": "ElectronicsStore",
-  description: "Tienda de equipos Apple en Perú: MacBook, iPhone, iPad, Apple Watch, Mac mini, AirPods y accesorios nuevos, Open Box y usados, con fotos reales y precios con IGV.",
-  address: { ...STORE_JSON_LD.address },
-  contactPoint: { "@type": "ContactPoint", telephone: "+51976283856", contactType: "sales", areaServed: "PE", availableLanguage: "es" },
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://www.macsomenos.com/#website",
+      name: "Macsomenos",
+      alternateName: ["MACSOMENOS", "macsomenos.com"],
+      url: "https://www.macsomenos.com/",
+      inLanguage: "es-PE",
+      publisher: { "@id": "https://www.macsomenos.com/#store" },
+    },
+    {
+      "@type": "ElectronicsStore",
+      "@id": "https://www.macsomenos.com/#store",
+      name: "Macsomenos",
+      url: "https://www.macsomenos.com",
+      logo: "https://www.macsomenos.com/logo.png",
+      image: "https://www.macsomenos.com/logo.png",
+      description: "Tienda de equipos Apple en Perú: MacBook, iPhone, iPad, Apple Watch, Mac mini, AirPods y accesorios nuevos, Open Box y usados, con fotos reales y precios con IGV.",
+      telephone: "+51976283856",
+      currenciesAccepted: "PEN",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "Jr. Ganimedes 245",
+        addressLocality: "Santiago de Surco",
+        addressRegion: "Lima",
+        addressCountry: "PE",
+      },
+      hasMap: WAREHOUSE_MAP_URL,
+      areaServed: { "@type": "Country", name: "Perú" },
+      contactPoint: { "@type": "ContactPoint", telephone: "+51976283856", contactType: "sales", areaServed: "PE", availableLanguage: "es" },
+    },
+  ],
 };
 import StoreProductCard, { batteryLine, specLine, type StoreUnit } from "./components/home/StoreProductCard";
 import Reveal from "./components/home/Reveal";
@@ -66,16 +72,7 @@ export const revalidate = 300;
 const COMMERCIAL_TITLE = "MacBook y equipos Apple a buen precio en Perú | MACSOMENOS";
 const COMMERCIAL_DESCRIPTION = "Compara MacBook, iPhone, iPad y Apple Watch nuevos, Open Box y usados. Fotos reales, precios con IGV, recojo en Surco y entregas en Lima.";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const flags = await getExperienceFlags();
-  if (!flags.home) return { alternates: { canonical: "/" } };
-  return {
-    title: { absolute: COMMERCIAL_TITLE },
-    description: COMMERCIAL_DESCRIPTION,
-    alternates: { canonical: "/" },
-    openGraph: { title: COMMERCIAL_TITLE, description: COMMERCIAL_DESCRIPTION, url: "/" },
-  };
-}
+export const metadata: Metadata = pageMetadata({ title: COMMERCIAL_TITLE, absolute: true, description: COMMERCIAL_DESCRIPTION, path: "/" });
 
 type HomeRow = Awaited<ReturnType<typeof getHomeCatalog>>["items"][number];
 
@@ -145,6 +142,8 @@ export default async function Home() {
   });
   const heroProducts = [...(featured || []), ...available].filter((row) => row.image).slice(0, 8).map(toHero);
   const heroPromotions = (promotions ?? []).filter((row) => row.image).map(toHero);
+  // Un equipo por categoría: solo lo usa el bloque de Año Nuevo, para mostrar variedad.
+  const heroVariety = CATEGORY_ROW.flatMap(({ key }) => [...(featured || []), ...available].find((row) => row.image && row.category === key) ?? []).map(toHero);
   const clientPurchases = await clientPurchasesPromise;
   // Vitrina: las unidades más recientes (las primeras de `available`), de 3 en 3
   // y rotando de una en una en el navegador. Solo unidades vendibles con foto
@@ -252,16 +251,18 @@ export default async function Home() {
     const commercialFaq = faqIds.map((id) => faqItems.find((item) => item.id === id)).filter((item): item is (typeof FAQ_ITEMS)[number] => Boolean(item));
     return (
       <div className="ms-home pb-8">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(COMMERCIAL_STORE_JSON_LD).replace(/</g, "\\u003c") }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD).replace(/</g, "\\u003c") }} />
         <HomeViewTracker />
 
-        <CampaignHero products={heroProducts} promotions={heroPromotions}>
-          <HeroVitrina units={vitrina} inventory={categories} variant="commercial" />
+        <CampaignHero products={heroProducts} promotions={heroPromotions} variety={heroVariety}>
+          <HeroVitrina units={vitrina} inventory={categories} />
         </CampaignHero>
 
         {categoriesSection}
 
         <ChristmasCountdown whatsapp={whatsapp} />
+        <NewYearGrapes />
+        <NewYearBlock />
 
         <MacbookDealsSection units={dealUnits} />
         <OffersSection units={offerUnits} />
@@ -298,13 +299,15 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STORE_JSON_LD).replace(/</g, "\\u003c") }} />
       <HomeViewTracker />
 
-      <CampaignHero products={heroProducts} promotions={heroPromotions}>
+      <CampaignHero products={heroProducts} promotions={heroPromotions} variety={heroVariety}>
         <HeroVitrina units={vitrina} inventory={categories} />
       </CampaignHero>
 
       {categoriesSection}
 
       <ChristmasCountdown whatsapp={whatsapp} />
+        <NewYearGrapes />
+        <NewYearBlock />
 
       {featuredShelf}
 

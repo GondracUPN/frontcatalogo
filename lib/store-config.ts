@@ -11,6 +11,9 @@ export const WHATSAPP_DISPLAY = "976 283 856";
 /** Formato internacional legible. */
 export const WHATSAPP_INTERNATIONAL = "+51 976 283 856";
 
+/** Titular legal de la tienda. PENDIENTE: completar ambos campos y se muestran en /privacidad y en el pie. */
+export const LEGAL_ENTITY: { name: string; ruc: string } = { name: "", ruc: "" };
+
 /** Enlace de WhatsApp a la tienda (o al número indicado, p. ej. el de un vendedor), opcionalmente con un mensaje inicial. */
 export function whatsappUrl(text?: string, phone?: string | null) {
   const target = String(phone || "").replace(/\D/g, "") || WHATSAPP_NUMBER;
@@ -27,6 +30,8 @@ export const HERO_COPY = {
     { text: "Más Apple,", accent: false },
     { text: "menos gasto.", accent: true },
   ],
+  /** Segunda línea del H1 de la portada, también durante las campañas: dice qué se vende y dónde. */
+  descriptor: "MacBook, iPhone y iPad a buen precio en Lima",
   location: "Almacén en Surco, Lima",
   description: "MacBook, iPhone, iPad y más. Nuevos, open box y usados, con fotos reales y la información de cada equipo.",
 } as const;

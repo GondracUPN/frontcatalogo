@@ -3,13 +3,14 @@ import Link from "next/link";
 import { listCatalog } from "../actions";
 import CategoryBrowser from "../components/CategoryBrowser";
 import OffersHeader from "./OffersHeader";
-import { isBuildPhase, listingRows } from "@/lib/catalog-listing";
+import { isBuildPhase, itemListJsonLd, listingRows } from "@/lib/catalog-listing";
+import { jsonLdHtml, pageMetadata } from "@/lib/seo-metadata";
 
-export const metadata: Metadata = {
-  title: "Ofertas",
-  description: "Equipos Apple con precio especial en Macsomenos: promociones vigentes y equipos con precio negociable.",
-  alternates: { canonical: "/ofertas" },
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Ofertas de MacBook y equipos Apple en Lima, Perú",
+  description: "Promociones vigentes y equipos Apple con precio negociable en Lima. Compara el precio con IGV, la condición y las fotos reales de cada unidad.",
+  path: "/ofertas",
+});
 
 export const revalidate = 300;
 
@@ -36,8 +37,11 @@ export default async function OfertasPage() {
     .filter((row: any) => ["PROMOCION", "OFERTA"].includes(saleTypeOf(row)) && isAvailable(row))
     .sort((a: any, b: any) => Number(saleTypeOf(a) !== "PROMOCION") - Number(saleTypeOf(b) !== "PROMOCION")));
 
+  const itemList = itemListJsonLd(offers, "Ofertas de equipos Apple en Lima");
+
   return (
     <div className="px-3 pb-10 pt-4 sm:px-4 sm:pt-6">
+      {itemList && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(itemList)} />}
       <div className="mx-auto max-w-7xl space-y-5">
         <OffersHeader count={offers.length} />
         {catalogUnavailable ? (

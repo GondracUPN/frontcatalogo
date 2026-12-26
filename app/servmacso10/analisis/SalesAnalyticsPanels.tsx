@@ -321,6 +321,16 @@ export function SalesTab({
               />
             </Card>
           </div>
+          <Card title="A dónde se entregan las ventas" note="Centros comerciales, Shalom y otros lugares. Las ventas en almacén no se cuentan aquí.">
+            <RankBars
+              unit="ventas"
+              rows={(data.channels.destinations || []).map((row) => ({
+                label: row.name,
+                value: row.sales,
+                note: `${money(row.revenue)}${row.delivery > 0 ? ` · entrega cobrada ${money(row.delivery)}` : ""}`,
+              }))}
+            />
+          </Card>
           <Card title="Inventario publicado" note={data.stock.ageDefinition}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[

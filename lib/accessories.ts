@@ -16,6 +16,16 @@ export function accessorySku(product: Record<string, any>): string {
   return sku ? `ACC-${sku.replace(/^(?:PREV-)?(?:ACC|MS|SVC)[-_\s]*/i, '')}` : '';
 }
 
+/** ¿Se identifica con código ACC? También un accesorio sincronizado (acc-lot-510) guardado en otra categoría, como «Otros». */
+export function hasAccessorySku(product: Record<string, any>): boolean {
+  return isAccessory(product) || /^acc-(?:ref|lot)-/i.test(String(product?.product?.sku || product?.staged?.sku || product?.sku || '').trim());
+}
+
+/** SKU de una fila del catálogo para clientes: código comercial en accesorios, el SKU guardado en equipos. */
+export function catalogRowSku(row: Record<string, any>): string {
+  return hasAccessorySku(row) ? accessorySku(row) : String(row?.product?.sku || row?.staged?.sku || '');
+}
+
 export function accessoryState(product: Record<string, any>): string {
   const condition = product?.product_condition || product?.product?.product_condition || product?.staged?.product_condition;
   const presentation = product?.presentation || product?.product?.presentation || product?.staged?.presentation;

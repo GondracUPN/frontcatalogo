@@ -3,7 +3,7 @@
 // la unidad. Plantillas controladas: sin IA, sin rendimientos, autonomía, años
 // de soporte ni capacidades que no consten. Si falta información, se omite.
 import { MACSOMENOS_WARRANTY } from "./help-content";
-import { STORE_LOCATION } from "./delivery-options";
+import { HOME_DISTRICTS_TEXT, STORE_LOCATION } from "./delivery-options";
 import { formatSoles, totalWithIgv } from "./catalog-price";
 
 export const SITE_URL = "https://www.macsomenos.com";
@@ -70,8 +70,9 @@ function storageText(storage?: string) {
 /**
  * Título SEO: modelo, configuración, color, condición y ubicación, sin repetir
  * lo que el título publicado ya dice. Se recorta quitando lo menos importante.
+ * `distinction` es el dato que la separa de otra unidad igual (batería, ciclos…).
  */
-export function productSeoTitle(input: ProductSeoInput) {
+export function productSeoTitle(input: ProductSeoInput, distinction = "") {
   const base = String(input.builtTitle || input.title || "Equipo Apple").trim();
   const extras: string[] = [];
   if (!input.builtTitle && !input.isAccessory) {
@@ -79,8 +80,9 @@ export function productSeoTitle(input: ProductSeoInput) {
     const storage = storageText(input.storage);
     if (ram && !includesToken(base, ram.replace(/ RAM$/, ""))) extras.push(ram);
     if (storage && !includesToken(base, storage)) extras.push(storage);
-    if (input.color && !includesToken(base, input.color)) extras.push(input.color);
   }
+  // Apple Watch: su título armado no incluye el color.
+  if (!input.isAccessory && input.color && !includesToken(base, input.color)) extras.push(input.color);
   const condition = conditionWord(input.condition, input.category);
   const tail = [condition && !includesToken(base, condition) ? condition : "", input.seller ? "" : "en Lima"].filter(Boolean).join(" ");
   const compose = (parts: string[]) => [base, ...parts, tail].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
@@ -89,12 +91,14 @@ export function productSeoTitle(input: ProductSeoInput) {
   // Recorte progresivo: color, luego la palabra «RAM».
   if (title.length > MAX_TITLE && input.color) { parts = parts.filter((part) => part !== input.color); title = compose(parts); }
   if (title.length > MAX_TITLE) { parts = parts.map((part) => part.replace(/ RAM$/, "")); title = compose(parts); }
+  if (distinction) title = / en Lima$/.test(title) ? title.replace(/ en Lima$/, `, ${distinction}, en Lima`) : `${title}, ${distinction}`;
   return `${title}${BRAND_SUFFIX}`;
 }
 
 /** Descripción con precio con IGV, batería y entrega, solo con datos existentes. */
 export function productSeoDescription(input: ProductSeoInput) {
-  const name = [String(input.builtTitle || input.title).trim(), !input.builtTitle && input.color && !includesToken(input.title, input.color) ? input.color : ""].filter(Boolean).join(" ");
+  const shownName = String(input.builtTitle || input.title).trim();
+  const name = [shownName, input.color && !includesToken(shownName, input.color) ? input.color : ""].filter(Boolean).join(" ");
   const condition = conditionWord(input.condition, input.category);
   if (input.availability === "sold") {
     return `${name}${condition ? ` ${condition}` : ""}: esta unidad ya se vendió. Revisa en MACSOMENOS las alternativas disponibles con fotos reales y precios con IGV.`;
@@ -193,7 +197,7 @@ export function productFaq(input: ProductFaqInput): FaqEntry[] {
   if (input.accessoriesText) out.push({ question: "¿Qué accesorios incluye?", answer: input.accessoriesText });
   if (!input.seller) {
     out.push({ question: `¿Puedo ${noun.it} en Surco?`, answer: `Sí. El recojo es gratis en nuestro almacén de ${STORE_LOCATION.streetAddress}, ${STORE_LOCATION.district}, previa coordinación por WhatsApp.` });
-    out.push({ question: `¿Puedo ${noun.receive} a domicilio?`, answer: "Sí, en Lima, bajo cotización. Te confirmamos el costo según tu ubicación antes de coordinar y pagas el equipo al recibirlo." });
+    out.push({ question: `¿Puedo ${noun.receive} a domicilio?`, answer: `Sí, solo en ${HOME_DISTRICTS_TEXT}. Calculamos el costo según tu dirección, te lo confirmamos antes de coordinar y pagas el equipo al recibirlo.` });
     out.push({ question: "¿Realizan envíos a otros departamentos?", answer: "Sí, por Shalom, con el pago total previo del equipo; no se realizan contraentrega. Coordinamos la agencia de destino y el costo del envío." });
   } else {
     const pickup = String(input.seller.pickup || "").trim();
@@ -207,7 +211,7 @@ export function productFaq(input: ProductFaqInput): FaqEntry[] {
   return out;
 }
 
-const OTHER_BRANDS = ["Logitech", "Anker", "Belkin", "Samsung", "Baseus", "Ugreen", "Spigen", "ESR", "Satechi", "OtterBox", "JBL", "Sony", "Xiaomi", "Lenovo", "HP", "Dell", "SanDisk", "Kingston", "Razer", "Mophie", "Zagg", "Nomad", "Twelve South", "Native Union"];
+const OTHER_BRANDS = ["Logitech", "Beats", "Brydge", "Speck", "Rapoo", "Anker", "Belkin", "Samsung", "Baseus", "Ugreen", "Spigen", "ESR", "Satechi", "OtterBox", "JBL", "Sony", "Xiaomi", "Lenovo", "HP", "Dell", "SanDisk", "Kingston", "Razer", "Mophie", "Zagg", "Nomad", "Twelve South", "Native Union"];
 const APPLE_DEVICES = /\b(apple|mac\s?book|imac|mac\s?mini|mac\s?studio|iphone|ipad|airpods|apple\s?watch|magic\s?(mouse|keyboard|trackpad)|apple\s?pencil|airtag|homepod)\b/i;
 // En accesorios, «para MacBook» no indica la marca: solo cuenta un accesorio de Apple.
 const APPLE_ACCESSORIES = /\b(apple|airpods|magic\s?(mouse|keyboard|trackpad)|apple\s?pencil|airtag|homepod)\b/i;
@@ -259,7 +263,8 @@ export function productJsonLd(input: ProductJsonLdInput) {
           : input.availability === "preorder" ? "https://schema.org/PreOrder"
           : "https://schema.org/InStock",
         // Open Box y usados no se declaran como nuevos.
-        itemCondition: input.conditionKey === "nuevo" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+        // Si la ficha no muestra la condición, tampoco se declara.
+        ...(input.conditionKey ? { itemCondition: input.conditionKey === "nuevo" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition" } : {}),
         // Productos de otros vendedores: no se atribuyen a Macsomenos.
         ...(input.seller ? {} : { seller: { "@type": "Store", "@id": STORE_ID, name: "Macsomenos" } }),
         hasMerchantReturnPolicy: {

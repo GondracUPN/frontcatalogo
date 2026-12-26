@@ -3,6 +3,7 @@
 // Piezas compartidas por las composiciones de campaña: tipografía, botones y
 // tarjetas de producto con datos reales (precio con IGV, precio anterior solo
 // si el backend lo informa y es mayor).
+import { HERO_COPY } from "@/lib/store-config";
 import Image from "next/image";
 import WhatsAppLink from "../WhatsAppLink";
 import { useState } from "react";
@@ -53,7 +54,13 @@ export function Eyebrow({ c, className = "" }: { c: ResolvedCampaign; className?
 }
 
 export function Headline({ c, className = "", children }: { c: ResolvedCampaign; className?: string; children?: ReactNode }) {
-  return <h1 className={`${HEADLINE[c.font]} text-balance ${className}`}>{children ?? c.copy.title}</h1>;
+  // El titular de campaña no dice qué se vende: la segunda línea, visible, lo completa.
+  return (
+    <h1 className={`${HEADLINE[c.font]} text-balance ${className}`}>
+      {children ?? c.copy.title}{" "}
+      <small className="mt-5 block font-[family-name:var(--font-geist-sans)] text-[19px] font-semibold normal-case leading-snug tracking-[-0.01em] sm:text-[22px]">{HERO_COPY.descriptor}</small>
+    </h1>
+  );
 }
 
 export function Lead({ c, className = "" }: { c: ResolvedCampaign; className?: string }) {

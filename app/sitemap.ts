@@ -5,7 +5,7 @@ import { listingRows } from "@/lib/catalog-listing";
 export const revalidate = 3600;
 
 const BASE = "https://www.macsomenos.com";
-const STATIC_PATHS = ["/", "/categorias", "/novedades", "/ofertas", "/contact", "/preguntas-frecuentes", "/clientes", "/cookies"];
+const STATIC_PATHS = ["/", "/categorias", "/novedades", "/ofertas", "/contact", "/preguntas-frecuentes", "/guias/que-macbook-comprar", "/guias/revisar-macbook-usada", "/clientes", "/privacidad"];
 const CATEGORIES = ["macbook", "macmini", "imac", "ipad", "iphone", "watch", "airpods", "otros", "accesorios"];
 
 function saleType(row: any) {

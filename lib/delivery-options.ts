@@ -1,7 +1,8 @@
 // Condiciones de entrega oficiales de Macsomenos («Información ampliada de
 // entregas»). Única fuente para fichas, carrito, contacto, preguntas frecuentes,
 // portada y datos estructurados: así ninguna página contradice a otra.
-// No inventar tarifas ni plazos: el costo del delivery y del envío se cotiza.
+// No inventar tarifas ni plazos: solo los centros comerciales de MALL_RATES tienen costo
+// fijo; domicilio, otros puntos y Shalom se calculan según el caso.
 import { publicSku } from "./catalog-display";
 import { WHATSAPP_INTERNATIONAL, productUrl, type SellerContact } from "./store-config";
 
@@ -17,6 +18,25 @@ export const STORE_LOCATION = {
   telephone: "+51976283856",
 } as const;
 
+/** Costo de la entrega en cada centro comercial, en soles. El distrito va en la solicitud. */
+export const MALL_RATES = [
+  { name: "Real Plaza Centro Cívico", district: "Cercado de Lima", cost: 10 },
+  { name: "Plaza Lima Sur", district: "Chorrillos", cost: 20 },
+  { name: "Mall del Sur", district: "San Juan de Miraflores", cost: 25 },
+  { name: "Mallplaza Angamos", district: "Surquillo", cost: 25 },
+  { name: "Real Plaza Primavera", district: "San Borja", cost: 30 },
+  { name: "Jockey Plaza", district: "Santiago de Surco", cost: 40 },
+  { name: "Larcomar", district: "Miraflores", cost: 40 },
+  { name: "La Rambla San Borja", district: "San Borja", cost: 60 },
+] as const;
+
+/** Únicos distritos con entrega a domicilio. */
+export const HOME_DELIVERY_DISTRICTS = ["Surco", "Chorrillos", "Miraflores", "Barranco", "San Isidro", "Surquillo", "Lince", "Jesús María", "San Borja", "Breña"] as const;
+
+const joinEs = (items: readonly string[]) => `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+export const MALL_RATES_TEXT = joinEs(MALL_RATES.map((mall) => `${mall.name} (S/ ${mall.cost})`));
+export const HOME_DISTRICTS_TEXT = joinEs(HOME_DELIVERY_DISTRICTS);
+
 export type DeliveryKey = "pickup" | "lima" | "mall" | "province" | "seller-pickup" | "seller";
 
 export type DeliveryOption = {
@@ -27,6 +47,8 @@ export type DeliveryOption = {
   summary: string;
   /** Condiciones completas (preguntas frecuentes, contacto, carrito). */
   details: string[];
+  /** Lista desplegable del bloque compacto: centros comerciales con su costo o distritos. */
+  list?: { label: string; items: { name: string; cost?: number }[]; note: string };
 };
 
 export const MACSOMENOS_DELIVERY: DeliveryOption[] = [
@@ -41,28 +63,30 @@ export const MACSOMENOS_DELIVERY: DeliveryOption[] = [
   },
   {
     key: "lima",
-    title: "Delivery en Lima",
-    summary: "Bajo cotización y pago al recibir",
+    title: "Entrega a domicilio",
+    summary: "Costo por calcular, pago al recibir",
     details: [
-      "Delivery a domicilio en Lima disponible bajo cotización.",
-      "El costo depende de tu ubicación y te lo confirmamos antes de coordinar la entrega.",
+      `Solo en ${HOME_DISTRICTS_TEXT}.`,
+      "El costo se calcula según tu dirección y te lo confirmamos antes de coordinar la entrega.",
       "Pagas el equipo contraentrega, al recibirlo.",
     ],
+    list: { label: "Ver distritos", items: HOME_DELIVERY_DISTRICTS.map((name) => ({ name })), note: "Si vives en otro distrito, elige un centro comercial o consulta otro punto." },
   },
   {
     key: "mall",
     title: "Centros comerciales",
-    summary: "Previa coordinación",
+    summary: `Desde S/\u00a0${MALL_RATES[0].cost}, pago al recibir`,
     details: [
-      "Entrega en centros comerciales de Lima, como Jockey Plaza y Mall del Sur, previa coordinación.",
+      `Entrega previa coordinación en ${MALL_RATES_TEXT}.`,
+      "En otros puntos de Lima el costo es por calcular.",
       "Pagas el equipo contraentrega, sin adelanto.",
-      "El costo de la entrega se confirma antes.",
     ],
+    list: { label: "Ver costos", items: MALL_RATES.map(({ name, cost }) => ({ name, cost })), note: "Entrega en otros puntos de Lima: costo por calcular." },
   },
   {
     key: "province",
     title: "Otros departamentos",
-    summary: "Shalom con pago previo",
+    summary: "Shalom, costo por calcular y pago previo",
     details: [
       "Envíos a otros departamentos del Perú mediante Shalom.",
       "Requieren el pago total previo del equipo: no se realizan contraentrega.",

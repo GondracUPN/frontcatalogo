@@ -4,18 +4,24 @@ import type { Metadata } from "next";
 import { WHATSAPP_DISPLAY as PHONE_NUMBER } from "@/lib/store-config";
 import { getExperienceFlags } from "@/lib/experience.server";
 import { MACSOMENOS_DELIVERY, STORE_LOCATION } from "@/lib/delivery-options";
+import { pageMetadata } from "@/lib/seo-metadata";
 import DeliveryOptions from "../components/DeliveryOptions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const flags = await getExperienceFlags();
   if (flags.delivery) {
-    return {
-      title: { absolute: "Recojo de equipos Apple en Surco y entregas en Lima | MACSOMENOS" },
-      description: "Coordina el recojo gratis en Jr. Ganimedes 245, Santiago de Surco. Consulta delivery en Lima con pago al recibir o envíos por Shalom previo pago.",
-      alternates: { canonical: "/contact" },
-    };
+    return pageMetadata({
+      title: "Recojo de equipos Apple en Surco y entregas en Lima | MACSOMENOS",
+      absolute: true,
+      description: "Coordina el recojo gratis en Jr. Ganimedes 245, Santiago de Surco. Entregas en centros comerciales desde S/ 10, a domicilio en algunos distritos o envíos por Shalom previo pago.",
+      path: "/contact",
+    });
   }
-  return { title: "Contacto", description: "Contacta a Macsomenos por WhatsApp y consulta la ubicación del almacén.", alternates: { canonical: "/contact" } };
+  return pageMetadata({
+    title: "Contacto y recojo de equipos Apple en Surco, Lima",
+    description: "Consulta stock y precio por WhatsApp al 976 283 856 y recoge gratis tu equipo Apple en Jr. Ganimedes 245, Surco, Lima, previa coordinación.",
+    path: "/contact",
+  });
 }
 
 const STORAGE_LINK = "https://maps.app.goo.gl/ttGMLJEKx4LEwNet6";
@@ -28,11 +34,11 @@ const CONTACT_NOTES = [
     text: "Escríbenos para consultar stock, precio, separaciones o coordinaciones.",
   },
   {
-    title: "Numero de contacto",
+    title: "Número de contacto",
     text: PHONE_NUMBER,
   },
   {
-    title: "Almacen",
+    title: "Almacén",
     text: "Jr. Ganimedes 245, Surco",
   },
 ];
@@ -51,10 +57,10 @@ export default async function ContactPage() {
                   Contacto
                 </div>
                 <h1 className="mt-3 text-3xl font-semibold tracking-[-0.05em] text-[color:var(--foreground)] sm:text-4xl">
-                  Contacto directo.
+                  Compra y recoge tu equipo Apple en Surco, Lima
                 </h1>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-[color:var(--foreground-soft)] sm:text-base">
-                  Habla con Macsomenos por WhatsApp o revisa la ubicación del almacén.
+                  Consulta stock y precio por WhatsApp. El recojo es gratis en nuestro almacén de Jr. Ganimedes 245, Surco, previa coordinación.
                 </p>
               </div>
 
@@ -97,18 +103,18 @@ export default async function ContactPage() {
                     Minimapa
                   </div>
                   <div className="mt-2 text-lg font-semibold text-[color:var(--foreground)]">
-                    Almacen Macsomenos
+                    Almacén Macsomenos
                   </div>
                 </div>
 
                 <div className="overflow-hidden rounded-[22px] border border-black/6 bg-white">
-                  <ConsentMap title="Almacen Macsomenos" src={MAP_EMBED} />
+                  <ConsentMap title="Almacén Macsomenos" src={MAP_EMBED} />
                 </div>
               </div>
 
               <div className="rounded-[26px] border border-black/6 bg-[rgba(248,250,252,0.96)] p-4 sm:p-5">
                 <div className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--foreground-soft)]">
-                  Ubicacion
+                  Ubicación
                 </div>
                 <p className="mt-3 text-sm leading-6 text-[color:var(--foreground)]">
                   Puedes abrir la ruta del almacén desde Google Maps con el enlace directo.
@@ -159,7 +165,7 @@ function ContactWithDelivery() {
                 </div>
               </div>
 
-              <DeliveryOptions source="contact" heading="Opciones de entrega" />
+              <DeliveryOptions expanded source="contact" heading="Opciones de entrega" />
 
               <section aria-labelledby="delivery-conditions-title" className="rounded-[22px] border border-black/6 bg-white/72 p-4 sm:p-5">
                 <h2 id="delivery-conditions-title" className="text-base font-semibold text-[color:var(--foreground)]">Condiciones de cada modalidad</h2>
@@ -195,12 +201,6 @@ function ContactWithDelivery() {
                 </p>
               </div>
 
-              <details className="rounded-[22px] border border-black/6 bg-white/72 p-4 text-sm leading-6 sm:p-5">
-                <summary className="cursor-pointer font-semibold text-[color:var(--foreground)]">Otras consultas: ¿compran equipos?</summary>
-                <p className="mt-2 text-[color:var(--foreground-soft)]">
-                  En MACSOMENOS evaluamos la compra de equipos de forma selectiva. Nuestras cotizaciones pueden ser inferiores a los precios de venta entre particulares, debido a nuestros costos de abastecimiento y a que contamos con canales propios de importación. Si tu prioridad es obtener el mayor precio posible por tu equipo, probablemente te convenga realizar una venta directa entre particulares.
-                </p>
-              </details>
             </div>
           </div>
         </div>

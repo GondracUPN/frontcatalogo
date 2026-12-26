@@ -80,7 +80,7 @@ const WHY = [
   ["Fotos reales", "Revisa el estado estético del equipo que recibirás."],
   ["Información transparente", "Consulta las características, condición y accesorios incluidos."],
   ["Recojo en Surco", "Coordina el recojo gratuito de tu compra en nuestro almacén."],
-  ["Facilidades de entrega", "Delivery cotizado en Lima y envíos a otros departamentos."],
+  ["Facilidades de entrega", "Entregas en centros comerciales desde S/ 10 y envíos a otros departamentos."],
 ] as const;
 
 export function WhySection() {
@@ -113,7 +113,7 @@ export function LocationSection({ delivery }: { delivery: boolean }) {
             <WhatsAppLink source="home_location" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#167344] px-6 font-semibold text-white hover:bg-[#105c35]" />
           </div>
         </div>
-        {delivery && <DeliveryOptions source="home_location" heading="Opciones de entrega" />}
+        {delivery && <DeliveryOptions expanded source="home_location" heading="Opciones de entrega" />}
       </div>
     </Reveal>
   );

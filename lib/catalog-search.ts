@@ -29,6 +29,11 @@ const WORD_FIXES: Array<[RegExp, string]> = [
   [/\breloj\b/g, "watch"],
   [/\bpulgadas?\b/g, ""],
   [/\bseries\b/g, "serie"],
+  // Cómo se escribe de oído.
+  [/\b(?:aifon|aifone|ifon|ifone|aiphone)(?=\d|\b)/g, "iphone"],
+  [/\b(?:aipad|ipat)(?=\d|\b)/g, "ipad"],
+  // «iphone15» → «iphone 15».
+  [/\b(iphone|ipad|macbook|watch|airpods)(\d)/g, "$1 $2"],
 ];
 
 export function normalizeSearchText(value: unknown) {
@@ -41,6 +46,8 @@ export function normalizeSearchText(value: unknown) {
   return text
     // «MS-255», «ms 255» o «SKU 255» → «ms255», para no confundir un SKU con «256GB».
     .replace(/\b(?:ms|sku)[\s\-_:#]*(\d+)\b/g, "ms$1")
+    // Código de accesorio: «ACC-16», «acc 16» o «SKU ACC-16» → «acc16».
+    .replace(/\b(?:sku[\s:#]*)?acc[\s\-_:#]*(\d+)\b/g, "acc$1")
     .replace(/(\d)\s+(gb|tb)\b/g, "$1$2")
     .replace(/[/+,;|()]+/g, " ")
     .replace(/\s+/g, " ")
@@ -107,6 +114,54 @@ export function matchesTerms(text: string, terms: string[]) {
     // debe encontrar «160GB». El resto admite prefijos mientras se escribe.
     return options.some((option) => (/^\d+(gb|tb)?$/.test(option) ? words.includes(option) : text.includes(option)));
   });
+}
+
+// Palabras correctas aunque hoy no haya ningún equipo así: «airpods» sin stock
+// no debe convertirse en otra cosa.
+const KNOWN_WORDS = new Set([
+  "macbook", "iphone", "ipad", "imac", "airpods", "airtag", "watch", "mini", "studio", "pencil", "magic", "mouse",
+  "keyboard", "teclado", "funda", "cargador", "cable", "display", "ultra", "plus", "nuevo", "usado", "sellado", "open",
+  ...COLOR_SYNONYMS.flat(),
+]);
+
+/** Letras de diferencia; dos letras vecinas cambiadas de orden cuentan como una. */
+function editDistance(a: string, b: string) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/**
+ * Corrige errores al escribir («macbok», «ipone») con las palabras del propio
+ * catálogo. Solo toca términos que no aparecen en ningún equipo; los números,
+ * capacidades y códigos nunca se cambian. `corrected` es null si no hizo falta.
+ */
+export function correctTerms(texts: string[], terms: string[]): { terms: string[]; corrected: string | null } {
+  let words: Map<string, number> | null = null;
+  const fixed = terms.map((term) => {
+    if (!/^[a-z]{4,}$/.test(term) || KNOWN_WORDS.has(term) || texts.some((text) => matchesTerms(text, [term]))) return term;
+    if (!words) {
+      words = new Map();
+      for (const text of texts) for (const word of new Set(text.split(" "))) if (/^[a-z]{4,}$/.test(word)) words.set(word, (words.get(word) || 0) + 1);
+    }
+    let best = { word: term, distance: Infinity, count: 0 };
+    for (const [word, count] of words) {
+      const distance = editDistance(term, word);
+      // Con dos errores se exige la misma inicial, para no adivinar de más.
+      if (distance > 2 || (distance === 2 && (term.length < 5 || word.length < 6 || term[0] !== word[0]))) continue;
+      if (distance < best.distance || (distance === best.distance && count > best.count)) best = { word, distance, count };
+    }
+    return best.word;
+  });
+  const corrected = fixed.join(" ");
+  return { terms: fixed, corrected: corrected === terms.join(" ") ? null : corrected };
 }
 
 /** Cuántos términos coinciden. Sirve para ofrecer resultados parecidos. */

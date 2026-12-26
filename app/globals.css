@@ -907,3 +907,324 @@ textarea:focus-visible {
   .ms-xmas-hero .ms-gift-tag { animation: none; }
   .ms-xmas-hero .ms-gift-card { transition: none; }
 }
+
+/* ==========================================================================
+   Año Nuevo. Todo va bajo [data-campaign="ano_nuevo"] (o clases ms-ny-*): fuera de
+   la temática nada cambia. Idea: el rojo y blanco del Perú mandan; el amarillo
+   solo aparece en lo que aquí es amarillo esa noche (flores, pica pica, la maleta de
+   la cábala). Nunca un fondo amarillo: junto al rojo recuerda a otra bandera.
+   ========================================================================== */
+[data-campaign="ano_nuevo"] {
+  --ny-yellow: #ffc61a;
+  --ny-ink: #21080d;
+  --ny-red: #b10d27;
+  --ny-deep: #86091c;
+  --ny-blush: #fbe9eb;
+  --ny-leaf: #2f7a3f;
+  --ny-paper: #ffffff;
+  --ny-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-campaign="ano_nuevo"] .store-shell > header { background: #fff; }
+[data-campaign="ano_nuevo"] .store-shell > header nav a:hover { background: var(--ny-red); color: #fff; }
+
+/* El año a todo el ancho: tres dígitos macizos y el cero como ventana. */
+.ms-ny-year {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.03em 0.035em;
+  font-family: var(--font-geist-sans), sans-serif;
+  margin-inline: -0.045em;
+  font-size: 62vw;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.ms-ny-digit {
+  display: block;
+  height: 0.8em;
+  margin-block: -0.035em -0.025em;
+  overflow: hidden;
+  line-height: 0.8;
+}
+.ms-ny-hero [data-contact-primary] { border: 2px solid #fff; background: #167347; color: #fff; }
+.ms-ny-hero [data-contact-primary] + a { border-color: #fff; }
+.ms-ny-confetti { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ms-ny-confetti i { position: absolute; top: -6%; border-radius: 0 100% 0 100%; background: var(--c-line); animation: ms-ny-fall 10s linear infinite; }
+.ms-ny-confetti i:nth-child(3n) { background: #ffdf70; }
+@media (max-width: 639px) { .ms-ny-confetti { top: 47%; } }
+@keyframes ms-ny-fall { from { transform: translateY(0) rotate(var(--turn)); } to { transform: translateY(820px) rotate(calc(var(--turn) + 540deg)); } }
+.ms-ny-burst { position: absolute; z-index: -1; left: 50%; top: 50%; width: 0.92em; max-width: none; margin: -0.46em 0 0 -0.4em; }
+.ms-ny-zero {
+  position: relative;
+  flex: 1 1 36%;
+  height: 0.735em;
+  overflow: hidden;
+  border: 0.115em solid var(--c-ink);
+  border-radius: 0.36em;
+  background: #fff;
+}
+.ms-ny-photo {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.12);
+  pointer-events: none;
+  transition: opacity 500ms ease, transform 1200ms var(--ny-ease);
+}
+.ms-ny-photo[data-active="true"] { opacity: 1; transform: none; pointer-events: auto; }
+.ms-ny-roll > span { display: block; animation: ms-ny-roll 1100ms cubic-bezier(0.7, 0, 0.15, 1) 350ms both; }
+.ms-ny-roll b { display: block; height: 0.8em; font-weight: inherit; }
+@keyframes ms-ny-roll { from { transform: none; } to { transform: translateY(-50%); } }
+.ms-ny-title { font-size: clamp(42px, 5.2vw, 66px); }
+/* El botón principal queda siempre en la primera pantalla: en móvil el titular va antes que
+   el año; en escritorio los equipos se colocan al lado del año. */
+@media (max-width: 639px) {
+  .ms-ny-stage { display: flex; flex-direction: column; gap: 28px; }
+  .ms-ny-body { display: contents; }
+  .ms-ny-year { order: 1; }
+  .ms-ny-list { order: 2; }
+}
+@media (min-width: 640px) {
+  .ms-ny-year { flex-wrap: nowrap; justify-content: space-between; font-size: 28vw; }
+  .ms-ny-zero { flex-basis: 0; max-width: 1.3em; }
+}
+@media (min-width: 1024px) {
+  .ms-ny-stage { --ny-size: min(20.5vw, 36svh, 300px); }
+  .ms-ny-year { justify-content: flex-start; max-width: 80rem; margin-inline: auto; font-size: var(--ny-size); }
+  .ms-ny-year > :first-child { margin-left: -0.045em; }
+  .ms-ny-zero { max-width: 0.94em; }
+  .ms-ny-burst { width: 0.8em; margin: -0.4em 0 0 -0.4em; }
+  .ms-ny-body { grid-template-columns: minmax(0, 1fr) clamp(320px, 29vw, 372px); }
+  .ms-ny-list { margin-top: calc(var(--ny-size) * -0.735 - 32px); }
+  .ms-ny-title small { margin-top: 14px; }
+}
+.ms-burst g { animation: none; }
+.ms-burst path { transform-box: view-box; }
+.ms-burst { animation: ms-burst 1100ms var(--ny-ease, ease-out) var(--burst-delay, 0s) both; }
+@keyframes ms-burst { from { opacity: 0; transform: scale(0.15) rotate(-25deg); } to { opacity: 1; transform: none; } }
+
+.ms-ny-unit { background: var(--c-bg); transition: background-color 250ms ease, transform 150ms ease; }
+.ms-ny-unit[data-active="true"] { background: var(--c-surface); }
+.ms-ny-unit:active { transform: scale(0.985); }
+.ms-ny-arrow { opacity: 0; transform: translateX(-10px); transition: opacity 250ms ease, transform 350ms var(--ny-ease); }
+.ms-ny-unit[data-active="true"] .ms-ny-arrow { opacity: 1; transform: none; }
+
+/* Doce uvas y cuenta atrás. */
+.ms-ny-grapes { overflow: hidden; background: var(--ny-blush); color: var(--ny-ink); }
+.ms-ny-clock {
+  color: var(--ny-red);
+  font-size: clamp(52px, 7vw, 104px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+}
+.ms-ny-wish { min-height: 150px; }
+.ms-ny-wish-text { max-width: 24ch; color: var(--ny-red); font-size: clamp(24px, 2.5vw, 34px); font-weight: 600; letter-spacing: -0.025em; line-height: 1.12; animation: ms-ny-rise 450ms var(--ny-ease) both; }
+@keyframes ms-ny-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.ms-ny-wish-link { background: var(--ny-red); color: #fff; transition: background-color 200ms ease, transform 150ms ease; }
+.ms-ny-wish-link:hover { background: var(--ny-deep); }
+.ms-ny-wish-link:active { transform: scale(0.97); }
+.ms-ny-bunch {
+  --d: min(22vw, 138px);
+  position: relative;
+  width: calc(var(--d) * 4);
+  height: calc(var(--d) * 4.3);
+  margin-inline: auto;
+}
+.ms-ny-stem { position: absolute; left: 50%; top: 0; width: calc(var(--d) * 0.95); height: calc(var(--d) * 0.95); }
+.ms-ny-grape {
+  position: absolute;
+  left: calc(var(--x) * var(--d));
+  top: calc((var(--row) * 0.87 + 0.68) * var(--d));
+  width: calc(var(--d) * 0.97);
+  height: calc(var(--d) * 0.97);
+  border-radius: 50%;
+  background: var(--ny-red);
+  color: #fff;
+  font-size: calc(var(--d) * 0.3);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  cursor: pointer;
+  transition: transform 350ms var(--ny-ease), background-color 250ms ease, color 250ms ease;
+}
+.ms-ny-grape:hover { transform: scale(1.06); }
+.ms-ny-grape:active { transform: scale(0.9); }
+.ms-ny-grape[data-eaten="true"] { background: #fff; color: var(--ny-red); transform: scale(0.8); }
+.ms-ny-grape[data-eaten="true"][aria-pressed="true"] { background: var(--ny-yellow); color: var(--ny-ink); transform: none; }
+.ms-ny-grapes :focus-visible { outline: 3px solid var(--ny-ink); outline-offset: 3px; }
+
+/* La vuelta a la manzana. */
+.ms-ny-block { background: var(--ny-red); color: #fff; }
+.ms-ny-block :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.ms-ny-cabala { min-height: 176px; }
+.ms-ny-cabala-in { animation: ms-ny-rise 450ms var(--ny-ease) both; }
+.ms-ny-walk { background: #fff; color: #b00d27; transition: background-color 200ms ease, transform 150ms ease; }
+.ms-ny-walk:hover { background: var(--ny-yellow); color: var(--ny-ink); }
+.ms-ny-walk:active { transform: scale(0.97); }
+.ms-ny-pick { text-decoration: underline transparent 2px; text-underline-offset: 6px; }
+.ms-ny-pick:hover, .ms-ny-pick[aria-pressed="true"] { text-decoration-color: var(--ny-yellow); font-weight: 600; }
+.ms-ny-art { animation: ms-ny-pop 500ms var(--ny-ease) both; }
+@keyframes ms-ny-pop { from { opacity: 0; transform: scale(0.6) rotate(-10deg); } to { opacity: 1; transform: none; } }
+.ms-ny-hop { animation: ms-ny-hop 220ms ease-in-out infinite alternate; }
+@keyframes ms-ny-hop { from { transform: translateY(3px) rotate(-7deg); } to { transform: translateY(-9px) rotate(7deg); } }
+
+/* El resto de la portada. */
+[data-campaign="ano_nuevo"] .ms-home { background: var(--ny-paper); }
+[data-campaign="ano_nuevo"] .ms-home .ms-h2 { font-size: clamp(2.25rem, 4.6vw, 4rem); font-weight: 800; letter-spacing: -0.042em; word-spacing: 0.05em; line-height: 0.98; }
+[data-campaign="ano_nuevo"] .ms-home .ms-store-card,
+[data-campaign="ano_nuevo"] .ms-home .ms-store-card:hover { border-color: transparent; box-shadow: none; }
+
+/* Categorías: anillos macizos, como el cero del año, con la foto dentro. */
+[data-campaign="ano_nuevo"] .ms-home-cats { padding-top: 48px; }
+[data-campaign="ano_nuevo"] .ms-home-cats .ms-store-card { background: transparent; padding: 0; }
+[data-campaign="ano_nuevo"] .ms-home-cats .ms-store-card .ms-leaf-sm {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 13px solid var(--ny-red);
+  border-radius: 50%;
+  background: #fff;
+  transition: border-radius 450ms var(--ny-ease);
+}
+[data-campaign="ano_nuevo"] .ms-home-cats .ms-store-card:hover .ms-leaf-sm { border-radius: 50% 12% 50% 12%; }
+[data-campaign="ano_nuevo"] .ms-home-cats .ms-leaf-sm img { padding: 7%; mix-blend-mode: multiply; }
+[data-campaign="ano_nuevo"] .ms-home-cats a[href="/ofertas"] .ms-leaf-sm { background: var(--ny-red); color: #fff; font-size: 56px; }
+[data-campaign="ano_nuevo"] .ms-home-cats a[href="/ofertas"] > span:not(.ms-leaf-sm) { color: var(--ny-ink); }
+
+/* Campos de color a todo el ancho. */
+[data-campaign="ano_nuevo"] :is(.ms-home-offers, .ms-home-featured, .ms-home-why, .ms-home-steps) { margin-top: 88px; padding-block: 72px; }
+[data-campaign="ano_nuevo"] .ms-home-offers { background: var(--ny-blush); }
+[data-campaign="ano_nuevo"] .ms-home-featured { background: var(--ny-red); }
+[data-campaign="ano_nuevo"] .ms-home-featured :is(.ms-h2, h2 + p) { color: #fff; }
+[data-campaign="ano_nuevo"] :is(.ms-home-why, .ms-home-steps) { background: var(--ny-deep); }
+[data-campaign="ano_nuevo"] :is(.ms-home-why, .ms-home-steps) :is(.ms-h2, h2 + p) { color: #fff; }
+[data-campaign="ano_nuevo"] .ms-home-why li :is(h3, p) { color: #fff; }
+[data-campaign="ano_nuevo"] .ms-home-why ul { gap: 32px; }
+[data-campaign="ano_nuevo"] .ms-home-why li { background: transparent; padding: 0; border-radius: 0; }
+[data-campaign="ano_nuevo"] .ms-home-why li h3 { font-size: 24px; letter-spacing: -0.035em; line-height: 1.02; }
+[data-campaign="ano_nuevo"] .ms-home-why li p { font-size: 16px; }
+[data-campaign="ano_nuevo"] .ms-home-about .ms-leaf { background: var(--ny-deep); }
+[data-campaign="ano_nuevo"] .ms-home-about dt { color: #ffd9de; }
+
+/* La hoja en tres colores, legible sobre cada campo. */
+[data-campaign="ano_nuevo"] .ms-home-featured .ms-h2 path:not(:nth-child(2)) { fill: #fff; }
+[data-campaign="ano_nuevo"] :is(.ms-home-why, .ms-home-steps) .ms-h2 path:not(:nth-child(2)) { fill: #fff; }
+
+/* Presupuesto: bloques macizos con la cifra grande. */
+[data-campaign="ano_nuevo"] .ms-home-budget .ms-store-card { min-height: 210px; padding: 26px; background: var(--ny-red); color: #fff; }
+[data-campaign="ano_nuevo"] .ms-home-budget li:nth-child(4n + 2) .ms-store-card { background: var(--ny-blush); color: var(--ny-ink); }
+[data-campaign="ano_nuevo"] .ms-home-budget li:nth-child(4n + 3) .ms-store-card { background: var(--ny-deep); color: #fff; }
+[data-campaign="ano_nuevo"] .ms-home-budget li:nth-child(4n + 4) .ms-store-card { background: var(--ny-blush); color: var(--ny-ink); }
+[data-campaign="ano_nuevo"] .ms-home-budget .ms-store-card span:first-child { font-size: clamp(26px, 2.5vw, 34px); font-weight: 800; letter-spacing: -0.045em; line-height: 1; text-wrap: balance; }
+[data-campaign="ano_nuevo"] .ms-home-budget .ms-store-card span:last-child { color: inherit; }
+@media (max-width: 639px) {
+  [data-campaign="ano_nuevo"] .ms-home-budget .ms-store-card { min-height: 128px; }
+  [data-campaign="ano_nuevo"] :is(.ms-home-offers, .ms-home-featured, .ms-home-why, .ms-home-steps) { margin-top: 56px; padding-block: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-burst, .ms-ny-wish-text, .ms-ny-cabala-in, .ms-ny-art, .ms-ny-hop { animation: none; }
+  .ms-ny-confetti i { animation: none; top: var(--top); transform: rotate(var(--turn)); }
+  .ms-ny-roll > span { animation: none; transform: translateY(-50%); }
+  .ms-ny-photo, .ms-ny-grape, .ms-ny-arrow, .ms-ny-unit { transition: none; }
+}
+
+/* ==========================================================================
+   Portada SIN temática. Con cualquier temática activa ([data-campaign]) no se aplica.
+   Idea: el eslogan hecho escala («Más Apple» enorme, «menos gasto» pequeño) y la hoja
+   del logo como forma de todo: marcos de foto, tarjetas y categorías.
+   ========================================================================== */
+.ms-brand-hero { background: var(--accent); color: #fff; }
+.ms-brand-title { font-weight: 800; letter-spacing: -0.06em; line-height: 0.86; }
+.ms-brand-more { font-size: clamp(50px, 17vw, 150px); transform-origin: 0 100%; animation: ms-brand-more 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ms-brand-less { margin-top: 0.22em; font-size: clamp(27px, 7.6vw, 60px); letter-spacing: -0.045em; line-height: 1; transform-origin: 0 0; animation: ms-brand-less 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (min-width: 1024px) {
+  .ms-brand-more { font-size: clamp(80px, 8.2vw, 118px); }
+  .ms-brand-less { font-size: clamp(36px, 3.6vw, 52px); }
+}
+@keyframes ms-brand-more { from { transform: scale(0.62); } to { transform: none; } }
+@keyframes ms-brand-less { from { transform: scale(1.7); } to { transform: none; } }
+.ms-brand-leaf { transform-origin: 0 100%; animation: ms-brand-leaf 1300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ms-brand-leaf { from { transform: scale(0.3) rotate(-24deg); } to { transform: none; } }
+.ms-brand-hero .ms-vitrina > a { border-radius: 34px 8px 34px 8px; transition: border-radius 500ms cubic-bezier(0.22, 1, 0.36, 1); }
+.ms-brand-hero .ms-vitrina > a:first-child { border-radius: 96px 14px 96px 14px; }
+.ms-brand-hero .ms-vitrina > a:hover { border-radius: 14px 34px 14px 34px; }
+.ms-brand-hero .ms-vitrina > a:first-child:hover { border-radius: 14px 96px 14px 96px; }
+.ms-brand-hero .ms-vitrina .ms-tag { background: #fff; box-shadow: none; backdrop-filter: none; }
+.ms-brand-hero :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (min-width: 640px) {
+  .ms-brand-hero .ms-vitrina > a { border-radius: 56px 10px 56px 10px; }
+  .ms-brand-hero .ms-vitrina > a:first-child { border-radius: 150px 18px 150px 18px; }
+  .ms-brand-hero .ms-vitrina > a:hover { border-radius: 10px 56px 10px 56px; }
+  .ms-brand-hero .ms-vitrina > a:first-child:hover { border-radius: 18px 150px 18px 150px; }
+}
+
+.ms-home:not([data-campaign] .ms-home) {
+  --mh-tint: #eaf0fc;
+  --mh-night: #0c1a3d;
+  background: var(--mh-tint);
+
+  .ms-h2 { font-size: clamp(2.1rem, 4.3vw, 3.75rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; }
+  .ms-store-card, .ms-store-card:hover { border-color: transparent; box-shadow: none; }
+  article.ms-store-card { border-radius: 36px 10px 36px 10px; }
+
+  /* Categorías: hojas grandes sin tarjeta; al pasar el ratón la hoja gira sus puntas. */
+  .ms-home-cats { padding-top: 48px; }
+  .ms-home-cats .ms-store-card { background: transparent; padding: 0; }
+  .ms-home-cats .ms-leaf-sm {
+    width: 100%; height: auto; aspect-ratio: 1; background: #fff;
+    border-radius: 56px 8px 56px 8px;
+    transition: border-radius 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ms-home-cats .ms-leaf-sm img { padding: 9%; mix-blend-mode: multiply; }
+  .ms-home-cats a:hover .ms-leaf-sm { border-radius: 8px 56px 8px 56px; }
+  .ms-home-cats a[href="/ofertas"] .ms-leaf-sm { background: var(--accent); font-size: 60px; }
+  .ms-home-cats a[href="/ofertas"] > span:not(.ms-leaf-sm) { color: var(--foreground); }
+
+  /* Campos a todo el ancho. */
+  .ms-home-offers, .ms-home-featured, .ms-home-why { margin-top: 88px; padding-block: 76px; }
+  .ms-home-offers { background: var(--mh-night); }
+  .ms-home-featured { background: #fff; }
+  .ms-home-featured article { background: var(--mh-tint); }
+  .ms-home-why { position: relative; overflow: hidden; background: var(--accent); }
+  .ms-home-offers .ms-h2, .ms-home-why .ms-h2, .ms-home-why li :is(h3, p) { color: #fff; }
+  .ms-home-offers .ms-h2 path, .ms-home-why .ms-h2 path { fill: #9ec1ff; }
+  .ms-home-offers .items-end > a { color: #b9d0ff; }
+
+  /* Presupuesto: escalones que suben con el rango, del azul claro al profundo. */
+  .ms-home-budget ul { align-items: end; }
+  .ms-home-budget .ms-store-card { min-height: 132px; padding: 24px 26px; border-radius: 36px 10px 36px 10px; background: #fff; }
+  .ms-home-budget .ms-store-card span:first-child { font-size: clamp(25px, 2.4vw, 33px); font-weight: 800; letter-spacing: -0.045em; line-height: 1; text-wrap: balance; }
+  .ms-home-budget .ms-store-card span:last-child { color: inherit; }
+  .ms-home-budget li:nth-child(2) .ms-store-card { background: #bcd2ff; }
+  .ms-home-budget li:nth-child(3) .ms-store-card { background: var(--accent); color: #fff; }
+  .ms-home-budget li:nth-child(4) .ms-store-card { background: var(--mh-night); color: #fff; }
+
+  /* Razones: texto grande sobre azul, sin tarjetas. */
+  .ms-home-why ul { gap: 32px; }
+  .ms-home-why li { background: transparent; padding: 0; border-radius: 0; }
+  .ms-home-why li h3 { font-size: 25px; letter-spacing: -0.035em; line-height: 1.02; }
+  .ms-home-why li p { font-size: 16px; }
+
+  .ms-home-faq .rounded-\[24px\] { border-radius: 36px 10px 36px 10px; }
+
+  @media (min-width: 1024px) {
+    .ms-home-budget li:nth-child(1) .ms-store-card { min-height: 170px; }
+    .ms-home-budget li:nth-child(2) .ms-store-card { min-height: 220px; }
+    .ms-home-budget li:nth-child(3) .ms-store-card { min-height: 270px; }
+    .ms-home-budget li:nth-child(4) .ms-store-card { min-height: 320px; }
+  }
+  @media (max-width: 639px) {
+    .ms-home-offers, .ms-home-featured, .ms-home-why { margin-top: 56px; padding-block: 52px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms-brand-more, .ms-brand-less, .ms-brand-leaf { animation: none; }
+  .ms-brand-hero .ms-vitrina > a, .ms-home-cats .ms-leaf-sm { transition: none; }
+}
+/* El color de la portada llega hasta el pie. */
+.store-shell:has(.ms-home:not([data-campaign] .ms-home)) > footer,
+[data-campaign="ano_nuevo"] .store-shell:has(.ms-home) > footer { margin-top: 0; }
+.ms-home:not([data-campaign] .ms-home), [data-campaign="ano_nuevo"] .ms-home { padding-bottom: 88px; }
+@media (max-width: 379px) {
+  [data-campaign="ano_nuevo"] .ms-home .ms-h2 { font-size: 1.75rem; }
+}

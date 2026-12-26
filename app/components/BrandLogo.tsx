@@ -3,6 +3,7 @@
 // así se ven igual en el logo pequeño de la cabecera y en el grande de la portada.
 import React from "react";
 import CuteSpider from "./theme/CuteSpider";
+import { campaignYear } from "@/lib/new-year";
 
 const INK = "#1d1d1f";
 
@@ -46,6 +47,38 @@ function PartyHat({ colors }: { colors: [string, string] }) {
       <path d="M318 318 L436 318 M342 252 L412 252" stroke={colors[1]} strokeWidth="22" />
       <circle cx="377" cy="160" r="26" fill={colors[1]} />
       <rect x="280" y="380" width="194" height="26" rx="13" fill={colors[1]} />
+    </g>
+  );
+}
+
+// Año Nuevo: el año va al lado del logo, con las cifras derechas una debajo
+// de otra y a la misma altura del logo. Cambia solo cada año.
+function VerticalYear() {
+  return (
+    <g fill="#c8102e" fontSize="186" fontWeight="800" fontFamily="var(--font-geist-sans), system-ui, sans-serif">
+      {String(campaignYear()).split("").map((digit, i) => (
+        <text key={i} x="920" y={320 + i * 152.6} textAnchor="middle" textLength="132" lengthAdjust="spacingAndGlyphs">{digit}</text>
+      ))}
+    </g>
+  );
+}
+
+// La noche de Año Nuevo en el Perú: la flor amarilla de la suerte prendida en la hoja y
+// pica pica cayendo sobre el logo.
+const PICA_PICA = [[232, 330, 20, "#ffc61a"], [286, 214, -30, "#c8102e"], [352, 316, 50, "#ffc61a"], [398, 190, 15, "#ffc61a"], [444, 268, -40, "#c8102e"], [742, 300, 35, "#ffc61a"]] as const;
+
+function LuckyFlower() {
+  return (
+    <g>
+      {PICA_PICA.map(([x, y, turn, color]) => (
+        <rect key={x} x={x - 19} y={y - 12} width="38" height="24" rx="5" fill={color} transform={`rotate(${turn} ${x} ${y})`} />
+      ))}
+      <g transform="translate(512 388)">
+        {Array.from({ length: 10 }, (_, i) => (
+          <ellipse key={i} cy="-72" rx="28" ry="54" fill="#ffc61a" transform={`rotate(${i * 36})`} />
+        ))}
+        <circle r="40" fill="#6b3410" />
+      </g>
     </g>
   );
 }
@@ -132,7 +165,7 @@ function Decoration({ preset }: { preset: string }) {
     case "navidad":
       return <SantaHat />;
     case "ano_nuevo":
-      return <PartyHat colors={["#f59e0b", "#fde68a"]} />;
+      return <><LuckyFlower /><VerticalYear /></>;
     case "aniversario":
       return <PartyHat colors={["#2563eb", "#facc15"]} />;
     case "halloween":
@@ -171,7 +204,7 @@ function Decoration({ preset }: { preset: string }) {
 /** Logo con adorno opcional. `preset` es la celebración activa (o nada). */
 export default function BrandLogo({ preset, className, title = "Macsomenos" }: { preset?: string | null; className?: string; title?: string }) {
   return (
-    <svg viewBox="170 140 690 680" className={className} role="img" aria-label={title} overflow="visible">
+    <svg viewBox={preset === "ano_nuevo" ? "170 140 820 680" : "170 140 690 680"} className={className} role="img" aria-label={title} overflow="visible">
       <BrandMark preset={preset} />
       {preset && <Decoration preset={preset} />}
     </svg>

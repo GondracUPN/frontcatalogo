@@ -10,7 +10,7 @@ import { getCachedCartItems } from "@/app/cart/cartClient";
 import { CookiePreferencesButton } from "./CookieConsent";
 import BrandLogo from "./BrandLogo";
 import HeaderSearch from "./HeaderSearch";
-import { WHATSAPP_DISPLAY, whatsappUrl } from "@/lib/store-config";
+import { LEGAL_ENTITY, WHATSAPP_DISPLAY, whatsappUrl } from "@/lib/store-config";
 import { LeafMark } from "./home/BrandBits";
 import { useSiteTheme } from "./theme/SiteThemeProvider";
 
@@ -104,7 +104,7 @@ export default function RootShell({ children }: { children: React.ReactNode }) {
               </button>
 
               <Link href="/" className="group flex items-center gap-2.5" aria-label="Macsomenos, ir al inicio">
-                <BrandLogo preset={siteTheme?.preset} className="h-10 w-10" />
+                <BrandLogo preset={siteTheme?.preset} className={siteTheme?.preset === "ano_nuevo" ? "h-11 w-auto" : "h-10 w-10"} />
                 <span translate="no" className="hidden text-lg font-bold tracking-[-0.02em] text-[color:var(--foreground)] sm:inline">Macsomenos</span>
               </Link>
             </div>
@@ -204,7 +204,7 @@ export default function RootShell({ children }: { children: React.ReactNode }) {
           <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr_1fr]">
             <div>
               <div className="flex items-center gap-3">
-                <BrandLogo preset={siteTheme?.preset} className="h-10 w-10" />
+                <BrandLogo preset={siteTheme?.preset} className={siteTheme?.preset === "ano_nuevo" ? "h-11 w-auto" : "h-10 w-10"} />
                 <span translate="no" className="text-lg font-semibold tracking-[-0.02em]">Macsomenos</span>
               </div>
               <p className="mt-5 flex items-center gap-2 text-[28px] font-semibold leading-tight tracking-[-0.03em]"><LeafMark className="h-6 w-6 shrink-0" />Más Apple, menos gasto.</p>
@@ -231,16 +231,18 @@ export default function RootShell({ children }: { children: React.ReactNode }) {
               <h2 className="text-[15px] font-semibold">Ayuda</h2>
               <ul className="mt-2 text-[15px] text-[color:var(--foreground-soft)]">
                 <li><Link href="/preguntas-frecuentes" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Preguntas frecuentes</Link></li>
+                <li><Link href="/guias/que-macbook-comprar" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Qué MacBook comprar</Link></li>
+                <li><Link href="/guias/revisar-macbook-usada" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Cómo revisar una MacBook usada</Link></li>
                 <li><Link href="/clientes" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Clientes y entregas</Link></li>
                 <li><a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">WhatsApp</a></li>
                 <li><Link href="/contact" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Contacto</Link></li>
                 <li><Link href="/proximos" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Próximos ingresos</Link></li>
-                <li><Link href="/cookies" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Política de cookies</Link></li>
+                <li><Link href="/privacidad" className="flex min-h-10 items-center hover:text-[color:var(--foreground)] hover:underline">Privacidad y cookies</Link></li>
                 <li><CookiePreferencesButton className="flex min-h-10 items-center text-left hover:text-[color:var(--foreground)] hover:underline" /></li>
               </ul>
             </nav>
           </div>
-          <p className="mt-12 border-t border-[#e8e8ed] pt-6 text-[13px] text-[color:var(--foreground-soft)]">Macsomenos · Equipos Apple en Perú. Apple, MacBook, iPhone, iPad y Apple Watch son marcas de Apple Inc.</p>
+          <p className="mt-12 border-t border-[#e8e8ed] pt-6 text-[13px] text-[color:var(--foreground-soft)]">{LEGAL_ENTITY.name && LEGAL_ENTITY.ruc ? `${LEGAL_ENTITY.name} · RUC ${LEGAL_ENTITY.ruc} · ` : ""}Macsomenos · Equipos Apple en Perú. Apple, MacBook, iPhone, iPad y Apple Watch son marcas de Apple Inc.</p>
         </div>
       </footer>
     </div>

@@ -25,10 +25,10 @@
     "@neondatabase/serverless": "^0.9.5",
     "@techstark/opencv-js": "4.12.0-release.1",
     "cloudinary": "^2.10.0",
-    "next": "15.5.9",
+    "next": "15.5.31",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "sharp": "^0.33.4"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
@@ -39,8 +39,13 @@
     "@types/react-dom": "^19",
     "esbuild": "0.25.12",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "next": {
+      "sharp": "$sharp"
+    }
   }
 }

@@ -24,6 +24,7 @@ export default function DeliveryOptions({
   className = "",
   heading = "Opciones de entrega",
   message: messageOverride,
+  expanded = false,
 }: {
   product?: QuoteProduct | null;
   seller?: SellerContact | null;
@@ -32,6 +33,8 @@ export default function DeliveryOptions({
   heading?: string;
   /** Mensaje de «Cotizar entrega» ya preparado (p. ej. varios equipos del carrito). */
   message?: string;
+  /** Muestra abiertas las listas de costos y distritos. */
+  expanded?: boolean;
 }) {
   const options = deliveryOptionsFor(seller);
   const message = messageOverride || deliveryQuoteMessage(product);
@@ -43,9 +46,23 @@ export default function DeliveryOptions({
         {options.map((option) => (
           <li key={option.key} className="flex gap-2.5" data-delivery={option.key}>
             <DeliveryIcon kind={option.key} />
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
               <span className="font-semibold text-[color:var(--foreground)]">{option.title}</span>
               <span className="text-[color:var(--foreground-soft)]"> · {option.summary}</span>
+              {option.list && (
+                <details open={expanded} className="mt-0.5">
+                  <summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline">{option.list.label}</summary>
+                  <ul className={`mb-2 mt-1 text-[color:var(--foreground)] ${option.list.items.some((entry) => entry.cost) ? "space-y-1.5" : "flex flex-wrap gap-x-4 gap-y-1"}`}>
+                    {option.list.items.map((entry) => (
+                      <li key={entry.name} className="flex justify-between gap-4">
+                        <span>{entry.name}</span>
+                        {entry.cost !== undefined && <span className="shrink-0 font-semibold tabular-nums">S/ {entry.cost}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mb-1 text-[color:var(--foreground-soft)]">{option.list.note}</p>
+                </details>
+              )}
             </span>
           </li>
         ))}

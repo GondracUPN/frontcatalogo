@@ -38,7 +38,7 @@ function Particle({ effect, index, size }: { effect: string; index: number; size
 // Páginas para leer (ficha de producto, carrito, pago): las partículas no deben pasar por
 // encima de títulos, precios ni botones. En pantallas anchas caen solo por los márgenes;
 // en móvil, donde no hay márgenes libres, no se muestran.
-const READING_PAGES = ["/product", "/cart", "/checkout"];
+export const READING_PAGES = ["/product", "/cart", "/checkout"];
 
 export default function ThemeEffects({ effect }: { effect: string }) {
   const pathname = usePathname() || "/";

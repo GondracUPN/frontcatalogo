@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { accessorySku, isAccessory } from "@/lib/accessories";
+import { accessorySku, hasAccessorySku } from "@/lib/accessories";
 import { generateMarketplaceData, type MarketplaceProduct } from "@/lib/marketplace";
 import { listAdminCatalog, prepareMarketplaceBridge } from "../../actions";
 import { savePromotionFast } from "./catalogSaveClient";
@@ -156,7 +156,7 @@ export default function PromotionsButton({ isAdmin = false }: { isAdmin?: boolea
                         <option value="">Elige un producto publicado…</option>
                         {candidates.map((row) => (
                           <option key={row.id} value={row.id}>
-                            {(row.product?.title || row.staged?.title || "Producto")} · {isAccessory(row) ? accessorySku(row) : row.product?.sku} ·{formatMoney(Number(row.product?.price || 0))}
+                            {(row.product?.title || row.staged?.title || "Producto")} · {hasAccessorySku(row) ? accessorySku(row) : row.product?.sku} ·{formatMoney(Number(row.product?.price || 0))}
                           </option>
                         ))}
                       </select>
@@ -208,7 +208,7 @@ function PromotionRow({
 }) {
   const formatMoney = isAdmin ? cleanMoney : money;
   const title = row.product?.title || row.staged?.title || "Producto sin título";
-  const sku = row.product?.sku || row.staged?.sku;
+  const sku = hasAccessorySku(row) ? accessorySku(row) : row.product?.sku || row.staged?.sku;
   const image = row.images?.[0] || row.staged?.images?.[0];
   const productId = String(row.product?.id || row.product_id || "");
   const now = current(row);

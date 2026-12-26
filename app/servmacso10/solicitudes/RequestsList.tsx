@@ -4,6 +4,7 @@ import React from "react";
 import { changeRequestStatusAction, listRequestsAction, requestDetailAction } from "./actions";
 import type { AppointmentPrefill } from "./AppointmentsAgenda";
 import type { ReservationPrefill } from "./ReservationsPanel";
+import { totalWithIgv } from "@/lib/catalog-price";
 import { formatDate, formatMoney, PAYMENT_METHODS, STATUS_LABELS, STATUS_TONES, whatsappLink } from "./status";
 
 const FILTERS: Array<{ value: string; label: string }> = [
@@ -19,6 +20,23 @@ const FILTERS: Array<{ value: string; label: string }> = [
   { value: "cancelada", label: "Canceladas" },
   { value: "", label: "Todas" },
 ];
+
+/** Entrega que no es recojo y aún no tiene costo: se cotiza con el cliente. */
+const deliveryPending = (request: any) => Boolean(request.delivery_kind) && request.delivery_kind !== "pickup" && !(Number(request.delivery_cost) > 0);
+
+/** Lo mismo que vio el cliente al enviar: equipos con IGV más la entrega. */
+function RequestTotals({ request }: { request: any }) {
+  const equipment = (request.items || []).reduce((sum: number, item: any) => sum + totalWithIgv(Number(item.line_total ?? item.unit_price * item.qty)), 0);
+  const pending = deliveryPending(request);
+  return (
+    <dl className="grid gap-1 rounded-xl bg-gray-50 p-3">
+      <div className="flex justify-between gap-3 text-gray-600"><dt>Equipos sin IGV</dt><dd className="tabular-nums">{formatMoney(request.items_total)}</dd></div>
+      <div className="flex justify-between gap-3"><dt>Equipos con IGV</dt><dd className="tabular-nums">{formatMoney(equipment)}</dd></div>
+      <div className="flex justify-between gap-3"><dt>Entrega</dt><dd className="tabular-nums">{pending ? "Por calcular" : Number(request.delivery_cost) > 0 ? formatMoney(request.delivery_cost) : "Sin costo"}</dd></div>
+      <div className="flex justify-between gap-3 pt-1 font-semibold text-gray-900"><dt>{pending ? "Total sin la entrega" : "Total del pedido"}</dt><dd className="tabular-nums">{formatMoney(equipment + Number(request.delivery_cost || 0))}</dd></div>
+    </dl>
+  );
+}
 
 function StatusBadge({ status }: { status: string }) {
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONES[status] || "bg-gray-100"}`}>{STATUS_LABELS[status] || status}</span>;
@@ -120,9 +138,9 @@ export default function RequestsList({ initial, initialError, onSchedule, onRese
                   <div className="min-w-0">
                     <div className="truncate font-medium text-gray-900">{item.customer_name} · {item.customer_phone}</div>
                     <div className="truncate text-gray-600">{(item.items || []).map((it: any) => `${it.qty > 1 ? `${it.qty} × ` : ""}${it.title}`).join(", ")}</div>
-                    <div className="truncate text-xs text-gray-500">{item.delivery_option_name || "Entrega"}{item.delivery_point_name ? ` · ${item.delivery_point_name}` : item.location_text ? ` · ${item.location_text}` : ""}</div>
+                    <div className="truncate text-xs text-gray-500">{[...new Set([item.delivery_option_name || "Entrega", item.delivery_point_name || item.location_text, item.district].filter(Boolean))].join(" · ")}</div>
                   </div>
-                  <div className="font-semibold text-gray-900 sm:text-right">{formatMoney(item.items_total)}</div>
+                  <div className="font-semibold text-gray-900 sm:text-right">{formatMoney(item.items_total)}{Number(item.delivery_cost) > 0 && <span className="block text-xs font-normal text-gray-500">+ entrega {formatMoney(item.delivery_cost)}</span>}</div>
                 </div>
               </button>
             </li>
@@ -228,8 +246,8 @@ function RequestDetail({ detail, loading, onClose, onChanged, onSchedule, onRese
             </section>
             <section className="space-y-1">
               <h3 className="font-semibold text-gray-900">Entrega</h3>
-              <div>{detail.delivery_option_name || "—"}{Number(detail.delivery_cost) > 0 ? ` · ${formatMoney(detail.delivery_cost)}` : ""}</div>
-              {(detail.delivery_point_name || detail.location_text) && (detail.delivery_point_name || detail.location_text) !== detail.district && <div>Lugar: {detail.delivery_point_name || detail.location_text}</div>}
+              <div>{detail.delivery_option_name || "—"}{Number(detail.delivery_cost) > 0 ? ` · ${formatMoney(detail.delivery_cost)}` : deliveryPending(detail) ? " · costo por calcular" : ""}</div>
+              {(detail.delivery_point_name || detail.location_text) && (detail.delivery_point_name || detail.location_text) !== detail.district && detail.location_text !== detail.delivery_option_name && <div>Lugar: {detail.delivery_point_name || detail.location_text}</div>}
               {detail.district && <div>Distrito: {detail.district}</div>}
               {detail.address && <div>Dirección: {detail.address}</div>}
               {detail.notes && <div className="rounded-lg bg-gray-50 p-2">Observaciones: {detail.notes}</div>}
@@ -249,7 +267,7 @@ function RequestDetail({ detail, loading, onClose, onChanged, onSchedule, onRese
                   </li>
                 ))}
               </ul>
-              <div className="text-right font-semibold">Total productos (sin IGV): {formatMoney(detail.items_total)}</div>
+              <RequestTotals request={detail} />
             </section>
             {(detail.reservations || []).length > 0 && (
               <section className="space-y-1">

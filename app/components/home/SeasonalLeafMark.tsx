@@ -6,6 +6,16 @@ import { useCampaign } from "../theme/SiteThemeProvider";
 // de acebo (hoja verde con dos bayas rojas), sin perder la forma de la hoja del logo.
 export default function SeasonalLeafMark({ className = "h-5 w-5" }: { className?: string }) {
   const campaign = useCampaign();
+  if (campaign?.key === "ano_nuevo") {
+    // Año Nuevo: la hoja se abre en tres, como un fuego artificial.
+    return (
+      <svg aria-hidden="true" viewBox="300 112 400 290" className={className} style={{ width: "1.3em" }}>
+        {[["#d8152f", -90], ["#f2b200", -45], ["#d8152f", 0]].map(([fill, angle]) => (
+          <path key={angle} fill={String(fill)} transform={`rotate(${angle} 507 384)`} d="M507 384 C500 295 560 205 680 188 C686 290 625 372 507 384 Z" />
+        ))}
+      </svg>
+    );
+  }
   if (campaign?.key !== "navidad") {
     // Misma hoja que LeafMark (BrandBits); copiada para no importar BrandBits desde el cliente.
     return (

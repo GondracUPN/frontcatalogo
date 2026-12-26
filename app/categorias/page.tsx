@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { formatSoles, withIgv } from "@/lib/catalog-price";
+import { pageMetadata } from "@/lib/seo-metadata";
 import { getHomeCatalog } from "../actions";
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: "Categorías: MacBook, iPhone, iPad y Apple Watch",
+export const metadata: Metadata = pageMetadata({
+  title: "Catálogo de MacBook, iPhone, iPad y Apple Watch en Lima",
   description: "Elige entre MacBook, iPhone, iPad, Apple Watch y accesorios nuevos, Open Box y usados en Lima, con fotos reales y precio total.",
-  alternates: { canonical: "/categorias" },
-};
+  path: "/categorias",
+});
 
 const CATS = [
   { key: "macbook", label: "MacBook", href: "/c/macbook", icon: "/imagenestipos/mac.webp", note: "Trabajo y estudio." },
@@ -18,7 +19,7 @@ const CATS = [
   { key: "ipad", label: "iPad", href: "/c/ipad", icon: "/imagenestipos/ipad.webp", note: "Movilidad y creatividad." },
   { key: "watch", label: "Watch", href: "/c/watch", icon: "/imagenestipos/watch.webp", note: "Estilo y ecosistema." },
   { key: "otros", label: "Otros", href: "/c/otros", icon: "/imagenestipos/accesorios.webp", note: "Más opciones." },
-  { key: "accesorios", label: "Accesorios", href: "/accesorios", icon: "/imagenestipos/accesorios.webp", note: "Por unidad, paquete o caja." },
+  { key: "accesorios", label: "Accesorios", href: "/c/accesorios", icon: "/imagenestipos/accesorios.webp", note: "Por unidad, paquete o caja." },
 ] as const;
 
 export default async function CategoriasPage() {
@@ -40,7 +41,7 @@ export default async function CategoriasPage() {
               Categorías
             </div>
             <h1 className="mt-5 text-4xl font-semibold tracking-[-0.06em] text-[color:var(--foreground)] sm:text-5xl">
-              Explora el catálogo por categoría.
+              Catálogo de equipos Apple en Lima, Perú
             </h1>
             <p className="mt-4 text-base leading-7 text-[color:var(--foreground-soft)]">
               Encuentra el equipo que buscas y revisa sus características, condición y disponibilidad antes de solicitarlo.

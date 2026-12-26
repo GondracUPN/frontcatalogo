@@ -37,6 +37,13 @@ export type SalesChannels = {
     sales: number;
     revenue: number;
   }>;
+  destinations?: Array<{
+    name: string;
+    kind: "mall" | "shalom" | "other" | "unknown";
+    sales: number;
+    revenue: number;
+    delivery: number;
+  }>;
 };
 export type SalesStock = {
   active: number;

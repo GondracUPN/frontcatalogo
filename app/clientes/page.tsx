@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo-metadata";
 import { getClientPurchases } from "../actions";
 import { ClientDeliveriesGallery } from "../components/ClientDeliveries";
 
 export const revalidate = 120;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Clientes y equipos entregados",
   description: "Fotos de entregas reales de Macsomenos con el equipo Apple que compró cada cliente.",
-  alternates: { canonical: "/clientes" },
-};
+  path: "/clientes",
+});
 
 export default async function ClientesPage() {
   const items = await getClientPurchases();

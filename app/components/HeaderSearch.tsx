@@ -14,6 +14,7 @@ export default function HeaderSearch({ className = "", inputClassName = "" }: { 
   const [query, setQuery] = React.useState("");
   const [items, setItems] = React.useState<Suggestion[]>([]);
   const [total, setTotal] = React.useState(0);
+  const [corrected, setCorrected] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [active, setActive] = React.useState(-1);
@@ -36,6 +37,7 @@ export default function HeaderSearch({ className = "", inputClassName = "" }: { 
         .then((data) => {
           setItems(Array.isArray(data?.items) ? data.items : []);
           setTotal(Number(data?.total || 0));
+          setCorrected(String(data?.corrected || ""));
           setActive(-1);
         })
         .catch(() => { /* Una búsqueda cancelada o fallida no debe romper la cabecera. */ })
@@ -96,6 +98,7 @@ export default function HeaderSearch({ className = "", inputClassName = "" }: { 
       </form>
       {showPanel && (
         <div className="absolute right-0 top-[calc(100%+0.5rem)] z-[70] w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[color:var(--border)] bg-white shadow-[0_18px_48px_rgba(15,23,42,0.18)]">
+          {corrected && items.length > 0 && <p className="px-4 pb-1 pt-3 text-xs text-[color:var(--foreground-soft)]">Mostramos resultados de <strong className="text-[color:var(--foreground)]">{corrected}</strong></p>}
           <ul id={`${listId}-list`} role="listbox" aria-label="Sugerencias" className="max-h-[70vh] overflow-y-auto">
             {items.map((item, index) => (
               <li key={item.slug} id={`${listId}-option-${index}`} role="option" aria-selected={index === active}>

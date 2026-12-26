@@ -5,10 +5,14 @@ import assert from "node:assert/strict";
 import { allExperienceCombinations, experienceCode, normalizeExperience, parseExperienceCode, DEFAULT_EXPERIENCE } from "../lib/experience";
 import { budgetAmount, catalogPrice, promoLabelFor, savingsWithIgv, totalWithIgv, withIgv } from "../lib/catalog-price";
 import { BUDGET_RANGES, budgetRangeCounts, budgetRangeHref, inBudgetRange, isAvailableNow, macbookDeals } from "../lib/home-deals";
-import { deliveryOptionsFor, deliveryQuoteMessage, MACSOMENOS_DELIVERY, cartDeliveryQuoteMessage } from "../lib/delivery-options";
+import { HOME_DELIVERY_DISTRICTS, MALL_RATES, deliveryOptionsFor, deliveryQuoteMessage, MACSOMENOS_DELIVERY, cartDeliveryQuoteMessage } from "../lib/delivery-options";
 import { DELIVERY_RULES, FAQ_ITEMS, HOME_FAQ_IDS, deliveryRulesFor, faqItemsFor, homeFaqIdsFor } from "../lib/help-content";
 import { productBrand, productFaq, productJsonLd, productSeoDescription, productSeoTitle, recommendedFor, type ProductSeoInput } from "../lib/product-seo";
 import { productWhatsAppMessage } from "../lib/store-config";
+import { cleanTitle, defaultListing, itemListJsonLd, listingSummary } from "../lib/catalog-listing";
+import { conditionKey, seoInputFor, shownCondition, uniqueProductTitle } from "../lib/product-unit";
+import { pageMetadata } from "../lib/seo-metadata";
+import { correctTerms, matchesTerms, searchTerms } from "../lib/catalog-search";
 
 let checks = 0;
 const ok = (cond: unknown, msg: string) => { assert.ok(cond, msg); checks++; };
@@ -74,6 +78,9 @@ eq(macbookDeals([mk("x1", 1000), mk("x2", 1001), mk("y", 2000, { chip: "M2" })],
 
 // --- Mejora 2: entregas -----------------------------------------------------
 eq(deliveryOptionsFor(null).map((o) => o.key), ["pickup", "lima", "mall", "province"], "cuatro modalidades propias");
+eq(MALL_RATES.map((m) => `${m.name}=${m.cost}`), ["Real Plaza Centro Cívico=10", "Plaza Lima Sur=20", "Mall del Sur=25", "Mallplaza Angamos=25", "Real Plaza Primavera=30", "Jockey Plaza=40", "Larcomar=40", "La Rambla San Borja=60"], "costo por centro comercial");
+eq(HOME_DELIVERY_DISTRICTS.length, 10, "domicilio solo en diez distritos");
+for (const flags of [{}, { delivery: true }]) ok(deliveryRulesFor(flags).some((r) => r.text.includes("Jockey Plaza (S/ 40)")), "las reglas citan el costo por centro comercial");
 const province = MACSOMENOS_DELIVERY.find((o) => o.key === "province")!;
 ok(province.details.join(" ").includes("pago total previo") && /no se realizan contraentrega/i.test(province.details.join(" ")), "Shalom con pago previo, nunca contraentrega");
 ok(!JSON.stringify(MACSOMENOS_DELIVERY).match(/delivery gratis|env[ií]o gratis/i), "sin delivery gratis general");
@@ -132,5 +139,40 @@ ok(!("brand" in ld), "sin marca inventada");
 ok(!("aggregateRating" in ld) && !("review" in ld) && !("gtin" in ld), "sin reseñas ni GTIN");
 eq((productJsonLd({ name: "x", url: "u", images: [], brand: "Apple", price: 10, availability: "sold", seller: { whatsapp: "1" } }) as any).offers.availability, "https://schema.org/SoldOut", "vendida = SoldOut");
 ok(!("seller" in (productJsonLd({ name: "x", url: "u", images: [], brand: "Apple", price: 10, availability: "available", seller: { whatsapp: "1" } }) as any).offers), "terceros: no se atribuyen a Macsomenos");
+
+// --- SEO: títulos únicos, condición, marca y listados ----------------------
+const pro = (slug: string, cycles: number, sku: string, health = 100) => ({ slug, category: "macbook", availability: "available", product: { title: "MacBook Pro M5 14 pulgadas", sku, price: 100, stock: 1, product_condition: "Usado", battery_health: health, battery_cycles: cycles }, staged: { notes: { color: "Space Black", specs: { detalle: { procesador: "M5", ram: "16", almacenamiento: "512" } } } } });
+const twins = [pro("p6", 18, "MS-495"), pro("p7", 4, "MS-524")];
+ok(uniqueProductTitle(twins[0], twins).includes("18 ciclos, en Lima"), "unidades iguales: se distinguen por ciclos");
+ok(!uniqueProductTitle(twins[0], [twins[0]]).includes("ciclos"), "sin repetidas: título sin añadidos");
+const same = [pro("s1", 5, "MS-1"), pro("s2", 5, "MS-2")];
+eq(new Set(same.map((row) => uniqueProductTitle(row, same))).size, 2, "sin otro dato distinto: código visible");
+const acc = (slug: string, code: number, condition: string, presentation: string | null) => ({ slug, category: "accesorios", availability: "available", product: { title: "Case Brydge iPad Pro 11 pulgadas", sku: `acc-lot-${code}`, price: 100, stock: 1, product_condition: condition, presentation }, staged: { notes: { accessoryCode: code } } });
+const cases = [acc("b1", 7, "Open Box", null), acc("b2", 513, "Open Box", null)];
+ok(uniqueProductTitle(cases[0], cases).includes("ACC-7"), "accesorios iguales: código ACC visible");
+const sealed = acc("n1", 2, "Nuevo", "sellado");
+eq(conditionKey(shownCondition(sealed)), "nuevo", "accesorio sellado = nuevo, no usado");
+eq(seoInputFor(sealed).condition, "Nuevo", "accesorio sellado: condición en el título");
+ok(!("itemCondition" in (productJsonLd({ name: "x", url: "u", images: [], brand: null, price: 10, availability: "available", conditionKey: null }) as any).offers), "condición no mostrada: no se declara");
+for (const [title, brand] of [["Case Brydge iPad Pro 11", "Brydge"], ["Case Speck iPad Pro", "Speck"], ["Beats Solo 4", "Beats"], ["Rapoo XK330S Case teclado iPad", "Rapoo"], ["Case Teclado iPad 11", null]] as const) eq(productBrand(title, "accesorios", true), brand, `marca de ${title}`);
+ok(productSeoTitle({ ...air, builtTitle: "Apple Watch Ultra 3 49 mm GPS + Cellular", category: "watch", color: "Natural" }).includes("Natural"), "Apple Watch con color");
+eq(cleanTitle("Case Zagg  iPad Pro 11 pulgadas”"), "Case Zagg iPad Pro 11 pulgadas", "título limpio");
+eq(cleanTitle('iMac M1 24"'), 'iMac M1 24"', "las comillas de pulgadas se conservan");
+const listing = [mk("l1", 1000), mk("vendido", 900, { availability: "sold" }), mk("l2", 800, { product: { sale_type: "PROMOCION", price: 900, final_price: 800, stock: 1 } }), mk("l3", 500, { product: { sale_type: "PREVENTA", price: 500, stock: 1 } })];
+eq(defaultListing(listing).map((row) => row.slug), ["l2", "l1", "l3"], "listado: rebajas primero y sin vendidos");
+eq(itemListJsonLd(listing, "x")!.itemListElement.map((entry) => entry.url.split("/").pop()), ["l2", "l1", "l3"], "ItemList igual al listado");
+eq(itemListJsonLd([], "x"), null, "sin equipos no hay ItemList");
+eq([listingSummary(listing)!.count, listingSummary(listing)!.minTotal], [2, 944], "resumen sin preventas y con IGV");
+const meta = pageMetadata({ title: "T", description: "D", path: "/ofertas" }) as any;
+eq([meta.openGraph.title, meta.openGraph.url, meta.alternates.canonical, Boolean(meta.openGraph.images.length)], ["T", "/ofertas", "/ofertas", true], "Open Graph propio de cada página");
+
+// --- Buscador: errores al escribir ------------------------------------------
+const stock = ["macbook air m1 13 8gb 256gb silver usado", "macbook pro m5 14 16gb 512gb black nuevo", "iphone 15 128gb pink usado", "ipad pro 13 wifi sellado", "watch serie 10 46mm midnight usado"];
+const fixedSearch = (query: string) => correctTerms(stock, searchTerms(query));
+for (const [typed, expected] of [["macbok", "macbook"], ["mackbook air", "macbook air"], ["ipone 15", "iphone 15"], ["ihpone", "iphone"], ["mcbok", "macbook"], ["midnigth", "midnight"], ["macbok 16/512", "macbook 16 512"]]) eq(fixedSearch(typed).corrected, expected, `«${typed}» → «${expected}»`);
+for (const typed of ["macbook", "macb", "iphone 15", "airpods", "naranja", "zzzz", "samsung", "xiaomi", "lenovo", "512", "ms255", "m9"]) eq(fixedSearch(typed).corrected, null, `«${typed}» no se cambia`);
+eq(searchTerms("iphone15"), ["iphone", "15"], "«iphone15» separado");
+eq(searchTerms("aifon 15"), ["iphone", "15"], "«aifon» de oído");
+eq(stock.filter((text) => matchesTerms(text, fixedSearch("ipone").terms)).length, 1, "«ipone» encuentra el iPhone");
 
 console.log(`test-experience ok (${checks} comprobaciones)`);

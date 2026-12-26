@@ -1,5 +1,5 @@
 "use client";
-import { isAccessory, accessoryState, getAccessoryPack } from "@/lib/accessories";
+import { catalogRowSku, isAccessory, accessoryState, getAccessoryPack } from "@/lib/accessories";
 import Link from "next/link";
 import React from "react";
 import dynamic from "next/dynamic";
@@ -7,8 +7,9 @@ import CatalogProductCard, { CATALOG_GRID_CLASS } from "./CatalogProductCard";
 import { catalogFacts, compactSpecs, detailCountLabel, formatRam } from "@/lib/catalog-display";
 import { budgetAmount, catalogPrice, promoLabelFor, withIgv } from "@/lib/catalog-price";
 import { useExperience } from "./experience/ExperienceProvider";
-import { matchScore, matchesTerms, searchTerms, searchableText } from "@/lib/catalog-search";
+import { correctTerms, matchScore, matchesTerms, searchTerms, searchableText } from "@/lib/catalog-search";
 import { trackCatalogEvent } from "@/lib/analytics";
+import { isListed, promoRank } from "@/lib/catalog-listing";
 import WhatsAppLink from "./WhatsAppLink";
 
 type Row = any;
@@ -132,14 +133,6 @@ function sortSeries(values: string[]) {
     if (aUltra !== bUltra) return aUltra ? 1 : -1;
     return numericRank(a) - numericRank(b) || a.localeCompare(b);
   });
-}
-
-function promoRank(item: any) {
-  const saleType = String(item.saleType || "").toUpperCase();
-  const compareAt = Number(item.compareAt || 0);
-  const price = Number(item.price || 0);
-  const hasSavings = compareAt > price && price > 0;
-  return saleType === "PROMOCION" || hasSavings ? 1 : 0;
 }
 
 function isNewCondition(condition: unknown) {
@@ -361,7 +354,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
       initialItems
         // El backend ya excluye lo no vendible; aquí se repite por seguridad: nada
         // vendido, reservado o sin stock aparece en el catálogo público.
-        .filter((row) => row?.product?.status !== "sold" && row?.staged?.status !== "sold" && row?.availability !== "sold" && row?.availability !== "reserved" && Number(row?.product?.stock ?? row?.staged?.stock ?? 1) > 0)
+        .filter(isListed)
         .map((row) => ({ row, ...priceMeta(row), ...parseNotes(row), ...catalogFacts(row), searchText: searchableText(row) })),
     [initialItems]
   );
@@ -428,6 +421,11 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
   }, [urlReady, search, sort, availability, lowV, highV, batteryMinimum, selection, facets, igvFromUrl, igvPresentation]);
 
   const isPreorder = (m: any) => String(m.saleType || "").toUpperCase() === "PREVENTA";
+  // Términos con los errores al escribir ya corregidos («macbok» → «macbook»).
+  const activeSearch = React.useMemo(
+    () => correctTerms(meta.map((m) => m.searchText), deferredSearch.split(" ").filter(Boolean)),
+    [meta, deferredSearch],
+  );
   const inStock = (m: any) => Number(m.row.product?.stock ?? m.row.staged?.stock ?? 0) > 0;
   const batteryApplies = (isIphone || isMacbook || isIpad || isWatch) && meta.some((item) => Number(item.batteryHealth) > 0);
 
@@ -436,17 +434,14 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
     let arr = meta;
     if (lowV !== null) arr = arr.filter((m) => amountOf(m) >= lowV);
     if (highV !== null) arr = arr.filter((m) => amountOf(m) <= highV);
-    if (deferredSearch) {
-      const terms = deferredSearch.split(" ").filter(Boolean);
-      arr = arr.filter((m) => matchesTerms(m.searchText, terms));
-    }
+    if (activeSearch.terms.length) arr = arr.filter((m) => matchesTerms(m.searchText, activeSearch.terms));
     if (availability === "warehouse") arr = arr.filter((m) => !isPreorder(m) && inStock(m));
     if (availability === "preorder") arr = arr.filter((m) => isPreorder(m) && inStock(m));
     if (batteryMinimum) arr = arr.filter((m) => Number(m.batteryHealth) >= Number(batteryMinimum));
     return arr;
   // isPreorder/inStock are pure helpers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meta, lowV, highV, deferredSearch, availability, batteryMinimum, amountOf]);
+  }, [meta, lowV, highV, activeSearch, availability, batteryMinimum, amountOf]);
 
   const matchesFacets = React.useCallback((m: any, skip?: FacetKey) => facets.every((facet) => {
     if (facet.key === skip) return true;
@@ -492,7 +487,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
   // al cliente frente a una pantalla vacía.
   const closeMatches = React.useMemo(() => {
     if (filteredMeta.length || !deferredSearch) return [];
-    const terms = deferredSearch.split(" ").filter(Boolean);
+    const { terms } = activeSearch;
     // Si la búsqueda nombra una categoría («iphone 15»), solo se sugieren
     // equipos de esa categoría: un MacBook de 15" no es un iPhone 15.
     const namedCategory = ["macbook", "iphone", "ipad", "watch"].find((key) => terms.includes(key));
@@ -503,7 +498,14 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
       .sort((a, b) => b.score - a.score || a.m.price - b.m.price)
       .slice(0, 4)
       .map((entry) => entry.m);
-  }, [deferredSearch, filteredMeta.length, meta]);
+  }, [activeSearch, deferredSearch, filteredMeta.length, meta]);
+  const isMainDevice = (m: any) => ["macbook", "iphone", "ipad", "watch"].includes(String(m.row?.category || "").toLowerCase());
+  // Nada parecido: al menos, equipos que se pueden comprar hoy.
+  const fallbackMatches = React.useMemo(
+    () => (filteredMeta.length || !deferredSearch || closeMatches.length ? [] : [...meta.filter((m) => !isPreorder(m))].sort((a, b) => Number(isMainDevice(b)) - Number(isMainDevice(a))).slice(0, 4)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [closeMatches.length, deferredSearch, filteredMeta.length, meta],
+  );
 
   // Búsqueda: texto (sin datos personales) y cuántos resultados obtuvo, para
   // detectar lo que los clientes buscan y no encuentran.
@@ -691,7 +693,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
         </div>
       </aside>
 
-      <section className="order-1 lg:order-2">
+      <section className="order-1 min-w-0 lg:order-2">
         <div className="catalog-flat surface-card soft-outline p-3 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -701,6 +703,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
               <div className="mt-1 text-lg font-semibold tracking-[-0.03em] text-[color:var(--foreground)] sm:mt-2 sm:text-2xl sm:tracking-[-0.04em]">
                 <span aria-live="polite">{filteredMeta.length} {filteredMeta.length === 1 ? "equipo encontrado" : "equipos encontrados"}</span>
               </div>
+              {activeSearch.corrected && filteredMeta.length > 0 && <p role="status" className="mt-1 text-sm text-[color:var(--foreground-soft)]">No encontramos «{search.trim()}». Mostramos resultados de <strong className="text-[color:var(--foreground)]">{activeSearch.corrected}</strong>.</p>}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -761,7 +764,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
                 Filtros
                 {activeFilters.length > 0 && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[color:var(--accent)] px-1 text-[11px] font-bold text-white" aria-label={`${activeFilters.length} aplicados`}>{activeFilters.length}</span>}
               </button>
-              <label className="inline-flex min-h-11 flex-1 items-center gap-2 rounded-full border border-black/10 bg-white px-4 text-sm text-[color:var(--foreground)] sm:flex-none">
+              <label className="inline-flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-black/10 bg-white px-4 text-sm text-[color:var(--foreground)] sm:flex-none">
                 <span className="text-[color:var(--foreground-soft)]">Ordenar</span>
                 <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold shadow-none focus:shadow-none">
                   {sortOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -820,7 +823,7 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
                       accessoryPack: getAccessoryPack(row),
                       productId: row.product?.id || row.product_id,
                       seller: row.seller || null,
-                      sku: row.product?.sku || row.staged?.sku || item.notes?.manualSku || item.notes?.sourceSku,
+                      sku: catalogRowSku(row) || item.notes?.manualSku || item.notes?.sourceSku,
                       title: row.product?.title || row.staged?.title || slug,
                       image: (row.images && row.images[0]) || row.staged?.images?.[0] || "/placeholder.svg",
                       color: String(row.product?.color || row.staged?.color || item.notes?.color || "").trim(),
@@ -846,12 +849,12 @@ export default function CategoryBrowser({ initialItems, category, initialQuery =
                   <button type="button" onClick={() => { setSearch(""); resetFilters(); }} className="min-h-11 rounded-full border border-black/10 bg-white px-5 py-2 font-semibold text-[color:var(--foreground)]">Limpiar búsqueda y filtros</button>
                   <WhatsAppLink source="no_results" message={`Hola, busco este equipo: ${search.trim() || "un equipo Apple"}`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[color:var(--foreground)] px-5 py-2 font-semibold text-white">Preguntar por WhatsApp</WhatsAppLink>
                 </div>
-                {closeMatches.length > 0 && (
+                {(closeMatches.length > 0 || fallbackMatches.length > 0) && (
                   <div className="mt-8 text-left">
-                    <div className="text-sm font-semibold text-[color:var(--foreground)]">Equipos parecidos que sí tenemos</div>
-                    <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                      {closeMatches.map((m) => (
-                        <li key={m.row.id}>
+                    <div className="text-sm font-semibold text-[color:var(--foreground)]">{closeMatches.length ? "Equipos parecidos que sí tenemos" : "Equipos disponibles ahora"}</div>
+                    <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(closeMatches.length ? closeMatches : fallbackMatches).map((m) => (
+                        <li key={m.row.id} className="min-w-0">
                           <Link href={`/product/${m.row.slug}`} className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-black/8 bg-white px-4 py-3 hover:border-blue-300">
                             <span className="min-w-0">
                               <span className="block truncate font-semibold text-[color:var(--foreground)]">{m.title}</span>

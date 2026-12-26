@@ -1,8 +1,10 @@
+import { catalogRowSku } from "@/lib/accessories";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { catalogPrice, promoLabelFor } from "@/lib/catalog-price";
 import { getExperienceFlags } from "@/lib/experience.server";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo-metadata";
 import { listCatalog } from "../actions";
 import WhatsAppProductLink from "../components/WhatsAppProductLink";
 import PriceWithIgv from "../components/PriceWithIgv";
@@ -10,7 +12,11 @@ import { catalogFacts, compactSpecs, detailCountLabel } from "@/lib/catalog-disp
 import ThemedSaleBadge from "../components/theme/ThemedSaleBadge";
 
 export const revalidate = 300;
-export const metadata: Metadata = { title: "Novedades", description: "Descubre los equipos incorporados recientemente al catálogo de Macsomenos.", alternates: { canonical: "/novedades" } };
+export const metadata: Metadata = pageMetadata({
+  title: "Últimos MacBook, iPhone y equipos Apple en Lima, Perú",
+  description: "Equipos Apple publicados recientemente en Macsomenos: nuevos, Open Box y usados, con fotos reales, condición y precio con IGV. Recojo en Surco.",
+  path: "/novedades",
+});
 
 function priceFromRow(row: any): { price: number; compareAt: number | null; promoLabel: string } {
   const { price, compareAt, promoLabel } = catalogPrice(row);
@@ -44,7 +50,7 @@ export default async function NovedadesPage() {
               Novedades
             </div>
             <h1 className="mt-5 text-4xl font-semibold tracking-[-0.06em] text-[color:var(--foreground)] sm:text-5xl">
-              Últimos ingresos publicados.
+              Últimos equipos Apple publicados en Lima
             </h1>
             <p className="mt-4 text-base leading-7 text-[color:var(--foreground-soft)]">
               Se mantienen visibles hasta que nuevos productos los vayan reemplazando.
@@ -95,7 +101,7 @@ export default async function NovedadesPage() {
                     {specLines.length > 0 && <div className="mt-2 space-y-1 text-xs font-medium leading-5 text-[color:var(--foreground-soft)]">{specLines.map((line) => <div key={line}>{line}</div>)}</div>}
                     {aestheticLabel && <div className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900">{aestheticLabel}</div>}
                     <PriceWithIgv price={Number(price)} compareAt={compareAt} wrapperClassName="mt-3" />
-                    <div className="mt-3"><WhatsAppProductLink seller={row.seller || null} title={title} slug={row.slug} sku={row.product?.sku || row.staged?.sku} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
+                    <div className="mt-3"><WhatsAppProductLink seller={row.seller || null} title={title} slug={row.slug} sku={catalogRowSku(row)} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
                   </article>
                 );
               })

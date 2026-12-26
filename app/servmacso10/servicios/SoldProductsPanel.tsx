@@ -7,6 +7,7 @@ import { listSales, retrySaleSync, unsellProduct, updateSale, manageSoldPhotos, 
 import { dateInputInPeru, formatPeruDate } from "../../utils/peruTime";
 import SaleClientPhotoEditor from "./SaleClientPhotoEditor";
 import SalePlaceField from "./SalePlaceField";
+import DeliveryCostField from "./DeliveryCostField";
 import { accessorySku } from "@/lib/accessories";
 
 type Sale = {
@@ -26,6 +27,7 @@ type Sale = {
   sale_place_type?: string | null;
   sale_location?: string | null;
   exchange_rate?: string | number | null;
+  delivery_cost?: string | number | null;
   sync_status?: string | null;
   sync_remote_status?: string | null;
   sync_error?: string | null;
@@ -77,6 +79,7 @@ function priceCell(sale: Sale) {
     <>
       <div>{qty > 1 ? `S/ ${(total / qty).toFixed(2)} c/u` : `S/ ${total.toFixed(2)}`}</div>
       {qty > 1 && <div className="text-xs text-gray-500">Cantidad {qty} · Total S/ {total.toFixed(2)}</div>}
+      {Number(sale.delivery_cost) > 0 && <div className="whitespace-nowrap text-xs text-gray-500">+ Entrega {money(sale.delivery_cost)}</div>}
       {breakdown.length > 0 && (
         <details className="mt-1 text-xs text-gray-600">
           <summary className="cursor-pointer">Desglose de accesorios</summary>
@@ -132,7 +135,7 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
     saleDate: "",
     salePrice: "",
     salePlaceType: "" as "" | "almacen" | "otro",
-    saleLocation: "",
+    saleLocation: "", deliveryCost: "",
   });
 
   const refresh = React.useCallback(async () => {
@@ -216,6 +219,7 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
       salePrice: String(sale.sale_price ?? ""),
       salePlaceType: sale.sale_place_type === "almacen" || sale.sale_place_type === "otro" ? sale.sale_place_type : "",
       saleLocation: sale.sale_place_type === "otro" ? String(sale.sale_location || "") : "",
+      deliveryCost: sale.delivery_cost === null || sale.delivery_cost === undefined ? "" : String(Number(sale.delivery_cost)),
     });
   };
 
@@ -226,7 +230,7 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
       return;
     }
     if (editForm.salePlaceType === "otro" && !editForm.saleLocation.trim()) {
-      alert("Escribe el lugar donde se entregó");
+      alert("Elige a dónde se entregó");
       return;
     }
     setBusyId(editing.id);
@@ -448,6 +452,19 @@ export default function SoldProductsPanel({ initialSales, isAdmin = false, initi
                   emptyLabel="Sin especificar"
                   selectClassName="w-full rounded border bg-white px-3 py-2"
                   labelClassName="mb-1 mt-3 block text-sm text-gray-700"
+                  inputClassName="w-full rounded border px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <DeliveryCostField
+                  key={editing.id}
+                  registeredSale
+                  value={editForm.deliveryCost}
+                  onChange={(deliveryCost) => setEditForm((current) => ({ ...current, deliveryCost }))}
+                  placeType={editForm.salePlaceType}
+                  location={editForm.saleLocation}
+                  disabled={busyId === editing.id}
+                  labelClassName="mb-1 block text-sm text-gray-700"
                   inputClassName="w-full rounded border px-3 py-2"
                 />
               </div>

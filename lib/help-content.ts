@@ -4,6 +4,7 @@
 // página /preguntas-frecuentes leen de aquí, así una condición no puede decir
 // cosas distintas en cada sitio. Son las condiciones ya publicadas por la
 // tienda; no añadir reglas nuevas sin confirmación comercial.
+import { HOME_DISTRICTS_TEXT, MALL_RATES_TEXT } from "./delivery-options";
 import { CONDITION_INFO } from "./catalog-display";
 
 export const WAREHOUSE_ADDRESS = "Jr. Ganimedes 245, Surco";
@@ -29,14 +30,14 @@ export const MACBOOK_INSPECTION = [
 
 export const PAYMENT_METHODS = [
   "Aceptamos transferencias a BCP, Interbank y BBVA.",
-  "También aceptamos tarjeta de crédito con una comisión de 3.5%. La comisión se coordina antes del pago y no está incluida automáticamente en los precios mostrados.",
+  "También aceptamos tarjeta de crédito con una comisión de 4%. La comisión se coordina antes del pago y no está incluida automáticamente en los precios mostrados.",
 ] as const;
 
 export const WAREHOUSE_MAP_URL = "https://maps.app.goo.gl/ttGMLJEKx4LEwNet6";
 
 export const DELIVERY_RULES: { label?: string; text: string }[] = [
   { label: "Recojo en almacén:", text: `siempre gratis, en nuestro almacén de ${WAREHOUSE_ADDRESS}.` },
-  { label: "Entrega en centros comerciales:", text: "puedes recibir tu equipo en centros comerciales de Lima como Mall del Sur, Jockey Plaza y otros. Es contraentrega: no pagas ningún adelanto y pagas el equipo al recibirlo. El costo de la entrega se coordina por WhatsApp según tu distrito y se confirma contigo antes del pago: según el equipo y la compra, puede ser gratis o tener un costo." },
+  { label: "Entrega en centros comerciales:", text: `puedes recibir tu equipo, previa coordinación, en ${MALL_RATES_TEXT}. En otros puntos el costo es por calcular. Es contraentrega: no pagas ningún adelanto y pagas el equipo al recibirlo.` },
   { label: "Envío por Shalom:", text: "se realiza previo pago total del equipo. Coordinamos la agencia de destino y el costo del envío por WhatsApp según tu ciudad y distrito." },
 ];
 
@@ -68,6 +69,26 @@ export type FaqItem = {
 const conditionAnswer = CONDITION_INFO.map((info) => `${info.label}: ${info.description}`);
 
 export const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: "donde-comprar-macbook",
+    topic: "compra",
+    question: "¿Dónde comprar una MacBook a buen precio en Lima?",
+    answer: [
+      "En Macsomenos puedes comparar las MacBook nuevas, Open Box y usadas disponibles. Cada ficha muestra el precio con IGV, la memoria, el almacenamiento, la condición y fotos reales. El recojo es gratis en nuestro almacén de Surco.",
+      "Si nos dices tu presupuesto y para qué la usarás, te ayudamos a elegir por WhatsApp.",
+    ],
+    link: { href: "/guias/que-macbook-comprar", label: "Ver MacBook según tu presupuesto" },
+  },
+  {
+    id: "revisar-usada",
+    topic: "estado",
+    question: "¿Qué reviso antes de comprar una MacBook usada?",
+    answer: [
+      "Que no esté vinculada a la cuenta de otra persona, la salud y los ciclos de la batería, la pantalla, el teclado, los puertos y los accesorios que incluye.",
+      "En nuestras fichas verás la batería registrada y las fotos de los detalles estéticos. Puedes pedir más fotos por WhatsApp.",
+    ],
+    link: { href: "/guias/revisar-macbook-usada", label: "Ver la guía paso a paso" },
+  },
   {
     id: "como-comprar",
     topic: "compra",
@@ -223,8 +244,8 @@ type HelpFlags = { pricing?: boolean; delivery?: boolean };
 /** Condiciones de entrega oficiales (con «Información ampliada de entregas»). */
 export const DELIVERY_RULES_EXTENDED: { label?: string; text: string }[] = [
   { label: "Recojo en almacén:", text: "gratis, en nuestro almacén de Jr. Ganimedes 245, Santiago de Surco, previa coordinación por WhatsApp." },
-  { label: "Delivery a domicilio en Lima:", text: "disponible bajo cotización. El costo depende de tu ubicación y se confirma antes. Pagas el equipo contraentrega, al recibirlo." },
-  { label: "Centros comerciales de Lima:", text: "entrega previa coordinación en puntos como Jockey Plaza y Mall del Sur. Pago contraentrega, sin adelanto. El costo de la entrega se confirma antes." },
+  { label: "Delivery a domicilio en Lima:", text: `solo en ${HOME_DISTRICTS_TEXT}. El costo se calcula según tu dirección y se confirma antes. Pagas el equipo contraentrega, al recibirlo.` },
+  { label: "Centros comerciales de Lima:", text: `entrega previa coordinación en ${MALL_RATES_TEXT}. En otros puntos el costo es por calcular. Pago contraentrega, sin adelanto.` },
   { label: "Otros departamentos:", text: "envíos por Shalom con el pago total previo del equipo; no se realizan contraentrega. Coordinamos la agencia de destino y el costo del envío." },
 ];
 
@@ -244,13 +265,13 @@ const DELIVERY_FAQ: FaqItem[] = [
     id: "domicilio-lima",
     topic: "entrega",
     question: "¿Hacen delivery a domicilio en Lima con pago contraentrega?",
-    answer: ["Sí, bajo cotización. Indícanos tu distrito y el equipo que te interesa: te confirmamos el costo del delivery antes de coordinar la entrega y pagas el equipo al recibirlo."],
+    answer: [`Sí, solo en ${HOME_DISTRICTS_TEXT}. El costo se calcula según tu dirección: te lo confirmamos antes de coordinar la entrega y pagas el equipo al recibirlo.`],
   },
   {
     id: "entregas",
     topic: "entrega",
     question: "¿Puedo recibirlo en un centro comercial de Lima?",
-    answer: ["Sí, previa coordinación, en puntos como Jockey Plaza o Mall del Sur. Pagas el equipo al recibirlo, sin adelanto. Te confirmamos antes el costo de la entrega."],
+    answer: [`Sí, previa coordinación. Costo de la entrega: ${MALL_RATES_TEXT}.`, "En otros puntos de Lima el costo es por calcular. Pagas el equipo al recibirlo, sin adelanto."],
   },
   {
     id: "otros-departamentos",

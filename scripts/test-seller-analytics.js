@@ -14,7 +14,7 @@ async function main() {
   await fs.mkdir(folder, { recursive: true });
   const actions = `const request=async(name,args)=>{try{const response=await fetch('/fixture/'+name+'?'+new URLSearchParams({from:args[0]||'',to:args[1]||'',owner:args[name==='salesStockAction'?0:2]||'macsomenos',group:args[3]||'day'}));return{ok:response.ok,data:await response.json()}}catch{return{ok:false,error:'Fallo de prueba'}}};
     ${["salesSummaryAction", "salesTimelineAction", "salesProductsAction", "salesChannelsAction", "salesStockAction", "sellersAction"].map((name) => `export const ${name}=(...args)=>request('${name}',args);`).join("\n")}
-    ${["overviewAction", "productsAction", "searchesAction", "funnelAction", "sourcesAction"].map((name) => `export const ${name}=async()=>({ok:false,error:'La analítica del sitio se verifica en su suite propia'});`).join("\n")}`;
+    ${["overviewAction", "productsAction", "searchesAction", "funnelAction", "sourcesAction", "sellerTrafficAction"].map((name) => `export const ${name}=async()=>({ok:false,error:'La analítica del sitio se verifica en su suite propia'});`).join("\n")}`;
   const entry = `import React from 'react';import{createRoot}from'react-dom/client';import Dashboard from './app/servmacso10/analisis/AnalyticsDashboard';const admin=location.pathname.includes('admin');createRoot(document.getElementById('root')).render(<main className="mx-auto max-w-7xl min-w-0 p-3 sm:p-6"><h1 className="mb-5 text-2xl font-semibold">{admin?'Análisis':'Mis ventas'}</h1><Dashboard isAdmin={admin}/></main>);`;
   const bundle = await build({
     stdin: {

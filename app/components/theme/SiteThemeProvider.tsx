@@ -9,6 +9,7 @@ import { CAMPAIGNS, resolveCampaign, type ResolvedCampaign } from "@/lib/campaig
 import { MotifGlyph } from "../campaign/motifs";
 
 const ThemeEffects = dynamic(() => import("./ThemeEffects"), { ssr: false });
+const NewYearFireworks = dynamic(() => import("./NewYearFireworks"), { ssr: false });
 
 /** live: la vigente · preview: una guardada · draft: borrador del panel · demo: solo desarrollo. */
 export type ThemeMode = "live" | "preview" | "draft" | "demo";
@@ -145,6 +146,8 @@ export default function SiteThemeProvider({ initialTheme, children }: { initialT
         {children}
       </div>
       {!inAdmin && theme?.effect && theme.effect !== "none" && <ThemeEffects effect={theme.effect} />}
+      {/* Año Nuevo trae sus fuegos artificiales; si en el panel se elige otro efecto, manda ese. */}
+      {!inAdmin && campaign?.key === "ano_nuevo" && (!theme?.effect || theme.effect === "none") && <NewYearFireworks />}
     </SiteThemeContext.Provider>
   );
 }

@@ -10,6 +10,7 @@ import BrandLogo from "../BrandLogo";
 import { Garland } from "../theme/decor";
 import { CATEGORY_LABELS } from "@/lib/catalog-display";
 import { formatSoles, withIgv } from "@/lib/catalog-price";
+import { campaignYear } from "@/lib/new-year";
 import { AndeanBand, GridGlow, HeartLine, Leaf, Moon, Petal, Pinstripe, Ribbon, Sparkle, SunLines } from "./motifs";
 import { orderProducts, Caption, Ctas, EmptyVisual, Eyebrow, hasDiscount, Headline, Lead, Price, ProductChip, ProductPhoto, vars, type HeroProduct, type LayoutProps } from "./parts";
 
@@ -65,12 +66,7 @@ export function SplitLayout({ c, products }: LayoutProps) {
   );
 }
 
-// ---------- 2. Tipográfica de alto impacto (Año Nuevo) ----------
-function campaignYear() {
-  const now = new Date(Date.now() - 5 * 3600 * 1000); // hora de Lima
-  return now.getUTCMonth() >= 10 ? now.getUTCFullYear() + 1 : now.getUTCFullYear();
-}
-
+// ---------- 2. Tipográfica de alto impacto (elegible en el panel; Año Nuevo usa NewYearLayout) ----------
 export function TypographicLayout({ c, products }: LayoutProps) {
   const year = campaignYear();
   return (

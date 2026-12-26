@@ -100,7 +100,7 @@ export async function watermarkBuffer(
   const logo = await withOpacity(logoBase, opacity);
 
   const output = source.composite([{ input: logo, gravity: "center", blend: "over" }]);
-  return (format && format in sharp.format ? output.toFormat(format as keyof sharp.FormatEnum) : output.jpeg()).toBuffer();
+  return (format && format in sharp.format ? output.toFormat(format as "png") : output.jpeg()).toBuffer();
 }
 
 export async function applyWatermark(

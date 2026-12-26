@@ -1,6 +1,8 @@
+import { catalogRowSku } from "@/lib/accessories";
 import Image from "next/image";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo-metadata";
 import { listCatalog } from "../actions";
 import WhatsAppProductLink from "../components/WhatsAppProductLink";
 import PriceWithIgv from "../components/PriceWithIgv";
@@ -12,12 +14,12 @@ export const revalidate = 300;
 export async function generateMetadata(): Promise<Metadata> {
   const { items } = await listCatalog().catch(() => ({ items: null as any[] | null }));
   const empty = Array.isArray(items) && preventasFrom(items).length === 0;
-  return {
+  return pageMetadata({
     title: "Equipos Apple en camino (preventa) en Lima",
     description: "Equipos Apple en preventa en Macsomenos: sepáralos antes de su llegada a Lima y consulta la fecha estimada.",
-    alternates: { canonical: "/proximos" },
+    path: "/proximos",
     ...(empty ? { robots: { index: false, follow: true } } : {}),
-  };
+  });
 }
 
 function preventasFrom(items: any[]) {
@@ -52,7 +54,7 @@ export default async function ProximosPage() {
               Próximos
             </div>
             <h1 className="mt-5 text-4xl font-semibold tracking-[-0.06em] text-[color:var(--foreground)] sm:text-5xl">
-              Productos en camino.
+              Equipos Apple en camino a Lima
             </h1>
             <p className="mt-4 text-base leading-7 text-[color:var(--foreground-soft)]">
               Equipos disponibles para separar antes de su llegada.
@@ -92,7 +94,7 @@ export default async function ProximosPage() {
                     {specLines.length > 0 && <div className="mt-2 space-y-1 text-xs font-medium leading-5 text-[color:var(--foreground-soft)]">{specLines.map((line) => <div key={line}>{line}</div>)}</div>}
                     {aestheticLabel && <div className="mt-2 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900">{aestheticLabel}</div>}
                     <PriceWithIgv price={priceFromRow(row)} wrapperClassName="mt-3" />
-                    <div className="mt-3"><WhatsAppProductLink title={title} slug={row.slug} sku={row.product?.sku || row.staged?.sku} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
+                    <div className="mt-3"><WhatsAppProductLink title={title} slug={row.slug} sku={catalogRowSku(row)} price={Number(row.product?.price ?? row.staged?.price ?? 0)} productId={row.product?.id || row.product_id} source="card" compact /></div>
                   </article>
                 );
               })

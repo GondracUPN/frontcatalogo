@@ -3,22 +3,24 @@ import Link from "next/link";
 import FaqBrowser from "./FaqBrowser";
 import { FAQ_TOPICS, WAREHOUSE_ADDRESS, faqItemsFor } from "@/lib/help-content";
 import { getExperienceFlags } from "@/lib/experience.server";
+import { pageMetadata } from "@/lib/seo-metadata";
 import { whatsappUrl } from "@/lib/store-config";
 
 export async function generateMetadata(): Promise<Metadata> {
   const flags = await getExperienceFlags();
   if (flags.delivery) {
-    return {
-      title: { absolute: "Cómo comprar equipos Apple en Perú y recibir tu pedido | MACSOMENOS" },
+    return pageMetadata({
+      title: "Cómo comprar equipos Apple en Perú y recibir tu pedido | MACSOMENOS",
+      absolute: true,
       description: "Resuelve dudas sobre precio con IGV, batería, garantía, recojo en Surco, contraentrega en Lima y envíos por Shalom a otros departamentos.",
-      alternates: { canonical: "/preguntas-frecuentes" },
-    };
+      path: "/preguntas-frecuentes",
+    });
   }
-  return {
-    title: "Preguntas frecuentes",
+  return pageMetadata({
+    title: "Cómo comprar equipos Apple en Lima: preguntas frecuentes",
     description: "Cómo comprar en Macsomenos: estado de los equipos, batería, garantía, precios con IGV, métodos de pago y entregas en Lima.",
-    alternates: { canonical: "/preguntas-frecuentes" },
-  };
+    path: "/preguntas-frecuentes",
+  });
 }
 
 export default async function PreguntasFrecuentesPage() {
@@ -45,7 +47,7 @@ export default async function PreguntasFrecuentesPage() {
 
         <header className="mt-6 max-w-3xl sm:mt-10">
           <p className="text-[15px] font-semibold text-[color:var(--accent-strong)]">Ayuda para comprar</p>
-          <h1 className="mt-2 text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-[color:var(--foreground)] sm:text-[52px]">Preguntas frecuentes</h1>
+          <h1 className="mt-2 text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-[color:var(--foreground)] sm:text-[52px]">Preguntas frecuentes para comprar equipos Apple</h1>
           <p className="mt-4 max-w-[58ch] text-[17px] leading-relaxed text-[color:var(--foreground-soft)] sm:text-lg">
             Cómo se solicita un equipo, qué significa cada estado y qué incluye el precio. Si tu duda es sobre una unidad concreta, escríbenos desde su ficha.
           </p>

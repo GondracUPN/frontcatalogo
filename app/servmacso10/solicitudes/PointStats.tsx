@@ -71,7 +71,7 @@ export default function PointStats() {
               </dl>
               <div className="mt-3 grid gap-1 text-sm">
                 <div>Ingresos entregados: <strong>{formatMoney(item.deliveredRevenue)}</strong></div>
-                {item.deliveryCosts > 0 && <div>Costos de entrega: {formatMoney(item.deliveryCosts)} · Margen: {formatMoney(item.deliveryMargin)}</div>}
+                {item.deliveryCosts > 0 && <div>Entregas cobradas aparte: {formatMoney(item.deliveryCosts)}</div>}
                 {item.historicalSales > 0 && <div>Ventas registradas: {item.historicalSales} · {formatMoney(item.historicalRevenue)}</div>}
                 {item.topProducts.length > 0 && <div className="text-xs text-gray-600">Más entregados: {item.topProducts.map((p: any) => `${p.title} (${p.qty})`).join(", ")}</div>}
               </div>

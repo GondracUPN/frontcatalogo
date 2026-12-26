@@ -1,4 +1,4 @@
-import { isAccessory, accessoryState, accessorySku, getAccessoryPack } from "@/lib/accessories";
+import { isAccessory, accessoryState, accessorySku, hasAccessorySku, getAccessoryPack } from "@/lib/accessories";
 import { compactCompatibleModels, compatibleModelsOf } from "@/lib/accessory-compatibility";
 import AccessoryPurchaseOptions from "@/app/components/AccessoryPurchaseOptions";
 import ProductGallery from "@/app/components/ProductGallery";
@@ -15,11 +15,11 @@ import MobileProductAction from "@/app/components/MobileProductAction";
 import { getCatalogItem, listCatalog } from "@/app/actions";
 import { Suspense } from "react";
 import ProductAlternatives from "@/app/components/ProductAlternatives";
-import { accessoryBreakdown, categoryLabel, screenSizeLabel, badgeTone, conditionInfo, formatRam, isUsedCondition, keyboardLabel, productBadges, publicSku } from "@/lib/catalog-display";
-import { catalogPrice, formatSoles, withIgv } from "@/lib/catalog-price";
+import { accessoryBreakdown, categoryLabel, screenSizeLabel, badgeTone, formatRam, isUsedCondition, keyboardLabel, productBadges, publicSku } from "@/lib/catalog-display";
+import { catalogPrice } from "@/lib/catalog-price";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { formatStorageCompact, formatStorageDisplay } from "@/lib/storage";
+import { formatStorageDisplay } from "@/lib/storage";
 import { buildAppleWatchTitle } from "@/lib/watch";
 import { formatWarrantyDate, warrantyStatus } from "@/lib/warranty";
 import { dateInputInPeru } from "@/app/utils/peruTime";
@@ -29,7 +29,9 @@ import DeliveryOptions from "@/app/components/DeliveryOptions";
 import ProductFaq, { RecommendedFor } from "@/app/components/ProductFaq";
 import { getExperienceFlags } from "@/lib/experience.server";
 import { promoLabelFor } from "@/lib/catalog-price";
-import { faqJsonLd, productBrand, productFaq, productJsonLd, productSeoDescription, productSeoTitle, recommendedFor, type ProductSeoInput } from "@/lib/product-seo";
+import { faqJsonLd, productBrand, productFaq, productJsonLd, productSeoDescription, productSeoTitle, recommendedFor } from "@/lib/product-seo";
+import { buildIphoneTitle, conditionKey, seoInputFor, uniqueProductTitle, unitSpecs } from "@/lib/product-unit";
+import { pageMetadata } from "@/lib/seo-metadata";
 
 export const revalidate = 300;
 
@@ -43,113 +45,23 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const [{ item }, flags] = await Promise.all([getCatalogItem(slug).catch(() => ({ item: null as any })), getExperienceFlags()]);
+  const [{ item }, { items }] = await Promise.all([
+    getCatalogItem(slug).catch(() => ({ item: null as any })),
+    // Misma entrada de caché que usa la página: sirve para que ningún título se repita.
+    listCatalog().catch(() => ({ items: [] as any[] })),
+  ]);
   if (!item) return { title: "Equipo no disponible", robots: { index: false } };
-  const baseName = String(item.product?.title || item.staged?.title || "Equipo Apple");
-  // SEO: el título y la descripción incluyen la condición, el precio total y
-  // la ciudad, que es como se busca en Google («iPhone 15 usado Lima»).
-  const metaNotes = parseNotes(item.staged?.notes);
-  const metaCondition = isAccessory(item) ? accessoryState(item) : item.product?.product_condition || item.staged?.product_condition || metaNotes?.productCondition || metaNotes?.estado || metaNotes?.specs?.estado || "";
-  const conditionText = conditionInfo(metaCondition)?.label || "";
-  const { price: metaPrice } = catalogPrice(item);
-  const metaCategory = String(item.category || item.staged?.category || item.product?.category || "").toLowerCase();
-  const specs = unitSpecs(item);
-  const metaIphone = metaCategory === "iphone" ? buildIphoneTitle(specs.iphoneNumber, specs.iphoneModel, specs.storageGb, specs.colorCap) : "";
-  const specText = metaIphone ? "" : [specs.ramVal && `${specs.ramVal} RAM`, specs.almVal, specs.colorCap && !baseName.toLowerCase().includes(specs.colorCap.toLowerCase()) ? specs.colorCap : ""].filter(Boolean).join(" ");
-  const seoName = metaIphone || [baseName, specText].filter(Boolean).join(" ");
-  const title = `${seoName}${conditionText ? ` ${conditionText}` : ""} en Lima`;
-  // Los productos de otros vendedores no se recogen en el almacén de Surco.
-  const deliveryMeta = item.seller ? "Contra entrega en Lima o envío a todo el Perú." : "Recojo en Surco, contra entrega en Lima o envío a todo el Perú.";
-  const description = `${seoName}${conditionText ? ` ${conditionText.toLowerCase()}` : ""}${metaPrice > 0 ? ` a ${formatSoles(withIgv(metaPrice))} con IGV` : ""}. Fotos reales y estado verificado. ${deliveryMeta}`;
-  const url = `/product/${item.slug || slug}`;
   // Una unidad vendida o reservada no se ofrece en buscadores; su URL sigue
   // abriendo (enlaces compartidos) con alternativas disponibles.
   const notForSale = item.availability === "sold" || item.availability === "reserved";
-  if (flags.productPages) {
-    // Fichas optimizadas: título y descripción generados con los datos reales de la unidad.
-    const seo = seoInputFor(item, metaCondition, conditionText, metaPrice, metaIphone);
-    const seoTitle = productSeoTitle(seo);
-    const seoDescription = productSeoDescription(seo);
-    return { title: { absolute: seoTitle }, description: seoDescription, alternates: { canonical: url }, ...(notForSale ? { robots: { index: false, follow: true } } : {}), openGraph: { title: seoTitle, description: seoDescription, url, images: item.images?.[0] ? [{ url: item.images[0] }] : undefined } };
-  }
-  return { title, description, alternates: { canonical: url }, ...(notForSale ? { robots: { index: false, follow: true } } : {}), openGraph: { title, description, url, images: item.images?.[0] ? [{ url: item.images[0] }] : undefined } };
-}
-
-// Datos de configuración que distinguen una unidad de otra del mismo modelo.
-// Los usa la ficha y también el título SEO (sin ellos, varias MacBook iguales
-// compartían título y Google las trataba como duplicadas).
-function unitSpecs(item: any) {
-  const notes = parseNotes(item?.staged?.notes);
-  const specsAny: any = notes?.specs || notes || {};
-  const det: any = specsAny?.detalle || notes?.detalle || {};
-  const product = item?.product || {};
-  const staged = item?.staged || {};
-  const colorRaw = notes?.color ? String(notes.color) : product?.color || staged?.color || "";
-  const colorCap = colorRaw ? colorRaw.charAt(0).toUpperCase() + colorRaw.slice(1) : "";
-  return {
-    notes, specsAny, det, colorCap,
-    ramVal: formatRam(det?.ram),
-    almVal: formatStorageDisplay(det?.almacenamiento),
-    iphoneModel: product?.iphone_model || staged?.iphone_model || notes?.iphoneModel || "",
-    iphoneNumber: product?.iphone_number ?? staged?.iphone_number ?? notes?.iphoneNumber,
-    storageGb: product?.storage_gb ?? staged?.storage_gb ?? notes?.storageGb ?? notes?.storage,
-  };
-}
-
-// Datos reales que alimentan el título, la descripción y las preguntas de las fichas optimizadas.
-function seoInputFor(item: any, condition: string, conditionLabel: string, price: number, builtTitle = ""): ProductSeoInput {
-  const category = String(item.category || item.staged?.category || item.product?.category || "").toLowerCase();
-  const specs = unitSpecs(item);
-  const notes = specs.notes || {};
-  const product = item.product || {};
-  const staged = item.staged || {};
-  const usedUnit = isUsedCondition(condition);
-  const batteryApplies = usedUnit && ["macbook", "ipad", "iphone"].includes(category);
-  const detailPhotos = new Set([
-    ...(Array.isArray(notes?.detailImages) ? notes.detailImages : []),
-    ...(Array.isArray(notes?.detailPhotos) ? notes.detailPhotos : []),
-    ...(Array.isArray(specs.det?.detailImages) ? specs.det.detailImages : []),
-  ].map((value: unknown) => String(value || "").trim()).filter(Boolean));
-  const saleType = catalogPrice(item).saleType;
-  const watchTitle = category === "watch" ? buildAppleWatchTitle({ type: notes?.watchType || "", series: notes?.watchSeries || "", version: notes?.watchVersion || "", size: notes?.watchSize || specs.det?.["tamaño"] || "", connection: notes?.watchConnection || "" }) : "";
-  return {
-    title: String(product?.title || staged?.title || "Equipo Apple"),
-    builtTitle: builtTitle || watchTitle || undefined,
-    category,
-    processor: String(specs.det?.procesador || ""),
-    ram: specs.ramVal,
-    storage: specs.almVal || formatStorageDisplay(specs.storageGb),
-    color: specs.colorCap,
-    condition: conditionLabel || String(condition || ""),
-    price,
-    batteryHealth: product?.battery_health ?? staged?.battery_health ?? notes?.batteryHealth ?? notes?.bateria?.salud,
-    batteryCycles: product?.battery_cycles ?? staged?.battery_cycles ?? notes?.batteryCycles ?? notes?.bateria?.ciclos,
-    batteryApplies,
-    cyclesApply: batteryApplies && (category !== "iphone" || Number(specs.iphoneNumber) >= 15),
-    detailPhotoCount: detailPhotos.size,
-    seller: item.seller || null,
-    availability: String(item.availability || ""),
-    isPreorder: saleType === "PREVENTA",
-    isAccessory: isAccessory(item),
-  };
-}
-
-function parseNotes(notes: any) {
-  try {
-    return typeof notes === "string" ? JSON.parse(notes) : notes || {};
-  } catch {
-    return {};
-  }
-}
-
-function buildIphoneTitle(number?: number | string | null, model?: string | null, storageGb?: number | string | null, color?: string | null) {
-  const n = number ? String(number).trim() : "";
-  const m = model ? String(model).trim() : "";
-  const s = formatStorageCompact(storageGb);
-  const c = color ? String(color).trim() : "";
-  if (!n || !m || !s || !c) return "";
-  const cap = c.charAt(0).toUpperCase() + c.slice(1);
-  return `iPhone ${n} ${m} ${s} ${cap}`.trim();
+  return pageMetadata({
+    title: uniqueProductTitle(item, items || []),
+    absolute: true,
+    description: productSeoDescription(seoInputFor(item)),
+    path: `/product/${item.slug || slug}`,
+    images: item.images?.[0] ? [item.images[0]] : undefined,
+    ...(notForSale ? { robots: { index: false, follow: true } } : {}),
+  });
 }
 
 function formatSpanishDate(dateValue?: string | null) {
@@ -392,7 +304,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       { label: "Color", value: colorCap }
     );
   }
-  especs.push({ label: "SKU", value: isAccessory(item) ? accessorySku(item) : publicSku(product?.sku || staged?.sku || notes?.manualSku || notes?.sourceSku) });
+  especs.push({ label: "SKU", value: hasAccessorySku(item) ? accessorySku(item) : publicSku(product?.sku || staged?.sku || notes?.manualSku || notes?.sourceSku) });
 
   const includesValue = product?.includes || staged?.includes || notes?.includes || notes?.watchIncludes || null;
   const includesExtra = product?.includes_extra || staged?.includes_extra || notes?.includesExtra || "";
@@ -440,7 +352,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const availability: string = String(item.availability || (sold ? "sold" : outOfStock ? "sold" : isPreventa ? "preorder" : "available"));
   const notForSale = availability === "sold" || availability === "reserved";
   const accessoryPack = getAccessoryPack(item);
-  const sku = isAccessory(item) ? accessorySku(item) : publicSku(product?.sku || staged?.sku || notes?.manualSku || notes?.sourceSku);
+  const sku = hasAccessorySku(item) ? accessorySku(item) : publicSku(product?.sku || staged?.sku || notes?.manualSku || notes?.sourceSku);
   const allUnits = variants.filter((variant: any) => variant?.slug);
   // Fotos de detalles tal como las ordena la galería (después de las del equipo).
   const galleryPrimaryCount = images.filter(Boolean).length;
@@ -448,10 +360,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   // En una unidad vendida o reservada solo se ofrecen las demás.
   const units = notForSale ? allUnits.filter((variant: any) => variant.slug !== (item.slug || slug)) : allUnits;
   const productUrlAbs = `https://www.macsomenos.com/product/${encodeURIComponent(item.slug || slug)}`;
-  const seoInput = flags.productPages ? seoInputFor(item, productCondition, conditionInfo(productCondition)?.label || "", price, iphoneTitle) : null;
-  const structuredProduct = seoInput ? productJsonLd({
+  // Título, descripción y datos estructurados salen siempre de los mismos datos;
+  // el interruptor «Fichas optimizadas» solo añade recomendación y preguntas.
+  const seoData = seoInputFor(item);
+  const seoInput = flags.productPages ? seoData : null;
+  const structuredProduct = productJsonLd({
     // Nombre con configuración y color, igual que el título de la ficha.
-    name: productSeoTitle(seoInput).replace(/ \| MACSOMENOS$/, "").replace(/ en Lima$/, ""),
+    name: productSeoTitle(seoData).replace(/ \| MACSOMENOS$/, "").replace(/ en Lima$/, ""),
     url: productUrlAbs,
     images,
     sku,
@@ -459,39 +374,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     brand: productBrand(titleFallback, category, isAccessory(item)),
     price,
     availability,
-    conditionKey: conditionInfo(productCondition)?.key || null,
+    conditionKey: conditionKey(productCondition),
     seller: item.seller || null,
-  }) : {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: title,
-    image: images,
-    sku: sku || undefined,
-    description: productDescription || undefined,
-    url: `https://www.macsomenos.com/product/${encodeURIComponent(item.slug || slug)}`,
-    ...(isAccessory(item) ? {} : { brand: { "@type": "Brand", name: "Apple" } }),
-    ...(price > 0 ? {
-      offers: {
-        "@type": "Offer",
-        url: `https://www.macsomenos.com/product/${encodeURIComponent(item.slug || slug)}`,
-        price: withIgv(price).toFixed(2),
-        priceCurrency: "PEN",
-        availability: availability === "sold" ? "https://schema.org/SoldOut"
-          : availability === "reserved" ? "https://schema.org/OutOfStock"
-          : availability === "preorder" ? "https://schema.org/PreOrder"
-          : "https://schema.org/InStock",
-        itemCondition: conditionInfo(productCondition)?.key === "nuevo" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
-        seller: { "@type": "Organization", name: "Macsomenos" },
-        // Política publicada en Preguntas frecuentes: no se aceptan devoluciones
-        // después de que el comprador prueba el equipo y confirma su conformidad.
-        hasMerchantReturnPolicy: {
-          "@type": "MerchantReturnPolicy",
-          applicableCountry: "PE",
-          returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
-        },
-      },
-    } : {}),
-  };
+  });
 
   const breadcrumbLd = {
     "@context": "https://schema.org",

@@ -1,10 +1,11 @@
 "use client";
-import { accessorySku, isAccessory } from "@/lib/accessories";
+import { accessorySku, hasAccessorySku, isAccessory } from "@/lib/accessories";
 import { accessoryUnitCost } from "@/lib/services-accessories";
 import SaleQuantityField, { parseSaleQuantity, saleTotal } from "./SaleQuantityField";
 import React from "react";
 import SaleClientPhoto, { type ClientPhotoUpload } from "./SaleClientPhoto";
 import SalePlaceField from "./SalePlaceField";
+import DeliveryCostField from "./DeliveryCostField";
 import IncludedStockAccessories, { initialStockSelection, isOtherUnitAccessoryConflict, isStockAccessoryConflict, stockSelectionPayload, type StockAccessorySelection } from "./IncludedStockAccessories";
 import dynamic from "next/dynamic";
 import { deleteStaged, listAdminCatalog, listStaged, markStagedProductSold } from "../../actions";
@@ -41,6 +42,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
     customerKind: "tranquilo" | "medio" | "regateador";
     salePlaceType: "" | "almacen" | "otro";
     saleLocation: string;
+    deliveryCost: string;
     clientPhotoUrl?: string;
   }>(null);
   const [selling, setSelling] = React.useState(false);
@@ -146,7 +148,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
     const map = new Map<string, any[]>();
     const term = search.trim().toLowerCase();
     items
-      .filter((it) => !term || (isAccessory(it) ? accessorySku(it) : displaySku(it?.sku)).toLowerCase().includes(term) || matchesSearch(it?.title, term))
+      .filter((it) => !term || (hasAccessorySku(it) ? accessorySku(it) : displaySku(it?.sku)).toLowerCase().includes(term) || matchesSearch(it?.title, term))
       .forEach((it) => {
       const key = groupKeyFor(it);
       map.set(key, [...(map.get(key) || []), it]);
@@ -228,7 +230,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
         {it.title}
         {isAccessory(it) && <div className="text-xs font-normal text-gray-600">{Number(it.stock || 0)} disponibles</div>}
       </td>
-      <td data-label="SKU" className="p-2 text-gray-900">{(isAccessory(it) ? accessorySku(it) : displaySku(it.sku))}</td>
+      <td data-label="SKU" className="p-2 text-gray-900">{(hasAccessorySku(it) ? accessorySku(it) : displaySku(it.sku))}</td>
       <td data-label="Costo compra" className="p-2 text-gray-900">{costoCompra(it)}</td>
       <td data-label="Precio" className="p-2 text-gray-900">{it.price}</td>
       <td data-label="Estado" className="p-2">
@@ -268,6 +270,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             customerKind: "tranquilo",
             salePlaceType: "",
             saleLocation: "",
+            deliveryCost: "",
           })}
           className={`rounded p-2 text-white ${it.reservation ? "bg-violet-600 hover:bg-violet-700" : "bg-amber-600 hover:bg-amber-700"}`}
           aria-label={it.reservation ? "Vender producto reservado" : "Vender producto"}
@@ -332,7 +335,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             if (!isGrouped) return renderItemRow(first, false);
 
             // Los accesorios muestran su código comercial (ACC-n), nunca el identificador de lote.
-            const skus = Array.from(new Set(rows.map((it) => (isAccessory(it) ? accessorySku(it) : displaySku(it.sku))).filter(Boolean)));
+            const skus = Array.from(new Set(rows.map((it) => (hasAccessorySku(it) ? accessorySku(it) : displaySku(it.sku))).filter(Boolean)));
             const statuses = Array.from(new Set(rows.map((it) => String(it.status || "").trim()).filter(Boolean))).join(", ");
             const accessoryStock = rows.every(isAccessory) ? rows.reduce((total, it) => total + Number(it.stock || 0), 0) : null;
 
@@ -395,7 +398,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">Vender desde inventario</h3>
-                <p className="text-sm text-gray-600">{soldModal.item?.title} · {(isAccessory(soldModal.item || {}) ? accessorySku(soldModal.item) : displaySku(soldModal.item?.sku))}</p>
+                <p className="text-sm text-gray-600">{soldModal.item?.title} · {(hasAccessorySku(soldModal.item || {}) ? accessorySku(soldModal.item) : displaySku(soldModal.item?.sku))}</p>
               </div>
               <button disabled={selling} onClick={() => setSoldModal(null)} aria-label="Cerrar" className="text-xl text-gray-500 disabled:opacity-40">×</button>
             </div>
@@ -426,6 +429,17 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
               labelClassName="mb-1 block text-sm text-gray-700"
               inputClassName="mb-4 w-full rounded border px-3 py-2"
             />
+            <DeliveryCostField
+              value={soldModal.deliveryCost}
+              onChange={(deliveryCost) => setSoldModal((m) => m ? { ...m, deliveryCost } : m)}
+              contact={soldModal.customerPhone}
+              productId={soldModal.item?.source_id}
+              placeType={soldModal.salePlaceType}
+              location={soldModal.saleLocation}
+              disabled={selling}
+              labelClassName="mb-1 block text-sm text-gray-700"
+              inputClassName="w-full rounded border px-3 py-2"
+            />
             {isAccessory(soldModal.item || {}) && (
               <SaleQuantityField
                 disabled={selling}
@@ -447,6 +461,10 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
                   if (sellingRef.current) return;
                   if (!soldModal.date || !soldModal.price || Number(soldModal.price) < 0) {
                     alert("Completa la fecha y el precio de venta");
+                    return;
+                  }
+                  if (soldModal.salePlaceType === "otro" && !soldModal.saleLocation.trim()) {
+                    alert("Elige a dónde se entregó");
                     return;
                   }
                   const looseAccessory = isAccessory(soldModal.item || {});
@@ -475,6 +493,7 @@ export default function StagedManager({ initialItems, sealedPresets = [], canDel
                       customerKind: soldModal.customerKind,
                       salePlaceType: soldModal.salePlaceType,
                       saleLocation: soldModal.salePlaceType === "otro" ? soldModal.saleLocation : "",
+                        deliveryCost: soldModal.deliveryCost,
                       exchangeRate: soldModal.exchangeRate || undefined,
                       clientPhotoUrl: await uploadedPhotoUrl(),
                       ...stockSelectionPayload(soldModal.accesoriosStock),

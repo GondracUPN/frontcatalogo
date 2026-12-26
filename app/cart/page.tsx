@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { isAccessory, getAccessoryPack, accessoryPackTotal } from "@/lib/accessories";
+import { catalogRowSku, isAccessory, getAccessoryPack, accessoryPackTotal } from "@/lib/accessories";
 import { whatsappUrl } from "@/lib/store-config";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,8 +9,9 @@ import PriceWithIgv from "@/app/components/PriceWithIgv";
 import { catalogFacts, formatRam, publicSku, screenSizeLabel } from "@/lib/catalog-display";
 import { catalogPrice, formatSoles, roundSoles, totalWithIgv as totalWithIgvOf, withIgv } from "@/lib/catalog-price";
 import { useExperience } from "@/app/components/experience/ExperienceProvider";
+import AvailablePicks from "@/app/components/AvailablePicks";
 import DeliveryOptions from "@/app/components/DeliveryOptions";
-import { cartDeliveryQuoteMessage } from "@/lib/delivery-options";
+import { HOME_DELIVERY_DISTRICTS, HOME_DISTRICTS_TEXT, MALL_RATES, cartDeliveryQuoteMessage } from "@/lib/delivery-options";
 import { reportGoogleAdsConversion } from "@/lib/google-ads";
 import { trackCatalogEvent } from "@/lib/analytics";
 import {
@@ -198,7 +199,15 @@ export default function CartPage() {
   const [optionId, setOptionId] = React.useState("");
   const [pointId, setPointId] = React.useState("");
   const [pointText, setPointText] = React.useState("");
+  // Centro comercial y domicilio son opciones propias en el formulario; en el servidor se
+  // guardan como «punto medio» con su lugar, distrito y dirección.
+  const [place, setPlace] = React.useState<"" | "mall" | "home">("");
   const [address, setAddress] = React.useState("");
+  // La lista se pliega al elegir y queda solo esa opción. Con las flechas del teclado
+  // sigue abierta ("keys"): cada flecha ya elige, y plegarla impediría recorrerla.
+  const [optionList, setOptionList] = React.useState<"open" | "keys" | "closed">("open");
+  const arrowKeyRef = React.useRef(false);
+  const optionsRef = React.useRef<HTMLFieldSetElement>(null);
   const [notes, setNotes] = React.useState("");
   const [requestNumbers, setRequestNumbers] = React.useState<string[]>([]);
   // Una clave por intento de envío: si se repite (doble clic, red lenta), el
@@ -312,9 +321,10 @@ export default function CartPage() {
   // que el cliente ve en cada equipo (sin desfases de un céntimo). Solo cambia
   // lo que se muestra; la solicitud enviada no se modifica.
   const { pricing: igvFirst, delivery: extendedDelivery } = useExperience();
-  const deliveryQuote = cartDeliveryQuoteMessage(items.map((row) => ({ title: String(row.product?.title || row.staged?.title || ""), sku: row.product?.sku || row.staged?.sku || null })));
+  const deliveryQuote = cartDeliveryQuoteMessage(items.map((row) => ({ title: String(row.product?.title || row.staged?.title || ""), sku: catalogRowSku(row) || null })));
   const totalWithIgv = igvFirst ? roundSoles(items.reduce((sum, row) => sum + totalWithIgvOf(rowTotal(row)), 0)) : withIgv(subtotal);
 
+  const isEmpty = !loading && !items.length;
   const openContact = () => {
     for (const row of items) trackCatalogEvent("start_order_request", { items: items.length, product_id: row.product?.id ? String(row.product.id) : undefined });
     setContactError("");
@@ -339,6 +349,54 @@ export default function CartPage() {
 
   const useConfiguredOptions = Boolean(deliveryOptions && deliveryOptions.length);
   const isShalom = useConfiguredOptions ? selectedOption?.code === "shalom" : locationScope === "shalom";
+  const formOptions = (deliveryOptions || []).flatMap((option) => {
+    const own = { ...option, place: "" as "" | "mall" | "home" };
+    if (!extendedDelivery || option.code !== "punto_medio") return [own];
+    return [
+      { ...own, place: "mall" as const, name: "Entrega en centro comercial", costNote: `Desde S/ ${MALL_RATES[0].cost}`, description: "Elige el centro comercial y verás el costo." },
+      { ...own, place: "home" as const, name: "Entrega a domicilio", description: `Solo en ${HOME_DISTRICTS_TEXT}. Calculamos el costo según tu dirección.` },
+    ];
+  });
+  const optionChosen = Boolean(selectedOption);
+  const optionsFolded = optionChosen && optionList === "closed";
+  const showOptionFields = !useConfiguredOptions || (optionChosen && optionList !== "open");
+  const mall = place === "mall" ? MALL_RATES.find((entry) => entry.name === pointText) : undefined;
+  // Mismo costo que calcula y guarda el servidor. undefined = por calcular.
+  const deliveryCost = !useConfiguredOptions || !selectedOption ? undefined
+    : selectedOption.cost > 0 ? selectedOption.cost
+    : selectedOption.kind === "pickup" ? 0
+    : mall?.cost;
+  const needsAddress = place === "home" || Boolean(selectedOption?.requiresAddress);
+  const addressField = (
+                <label className="grid gap-1.5 text-sm font-semibold">Dirección de entrega
+                  <input value={address} onChange={(e) => { setAddress(e.target.value); setFieldErrors((value) => ({ ...value, address: "" })); }} className="px-4 py-3 font-normal" autoComplete="street-address" maxLength={200} />
+                  {fieldErrors.address && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.address}</span>}
+                </label>
+  );
+  // Se muestran justo debajo de la opción elegida.
+  const placeFields = (
+    <>
+              {place === "mall" && (
+                <label className="grid gap-1.5 text-sm font-semibold">Centro comercial
+                  <select value={pointText} onChange={(e) => { setPointText(e.target.value); setFieldErrors((value) => ({ ...value, point: "" })); }} className="px-4 py-3 font-normal" aria-invalid={Boolean(fieldErrors.point)}>
+                    <option value="">Elige un centro comercial</option>
+                    {MALL_RATES.map((mall) => <option key={mall.name} value={mall.name}>{`${mall.name} · S/ ${mall.cost}`}</option>)}
+                  </select>
+                  {fieldErrors.point && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.point}</span>}
+                </label>
+              )}
+              {place === "home" && (
+                <label className="grid gap-1.5 text-sm font-semibold">Distrito
+                  <select value={locationValue} onChange={(e) => { setLocationValue(e.target.value); setFieldErrors((value) => ({ ...value, district: "" })); }} className="px-4 py-3 font-normal" aria-invalid={Boolean(fieldErrors.district)}>
+                    <option value="">Elige tu distrito</option>
+                    {HOME_DELIVERY_DISTRICTS.map((name) => <option key={name} value={name === "Surco" ? "Santiago de Surco" : name}>{name}</option>)}
+                  </select>
+                  {fieldErrors.district && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.district}</span>}
+                </label>
+              )}
+              {place === "home" && addressField}
+    </>
+  );
   const pointsForOption = selectedOption ? deliveryPoints.filter((point) => point.kind !== "warehouse") : [];
 
   const sendContact = async () => {
@@ -351,13 +409,19 @@ export default function CartPage() {
     if (useConfiguredOptions) {
       if (!selectedOption) errors.location = "Selecciona una opción de entrega.";
       if (selectedOption?.requiresPoint && (!pointId || pointId === "__otro") && !pointText.trim()) errors.point = "Elige un punto o escribe el lugar.";
-      if (selectedOption?.requiresDistrict && !locationValue.trim()) errors.district = isShalom ? "Escribe tu ciudad y distrito." : "Escribe tu distrito.";
-      if (selectedOption?.requiresAddress && !address.trim()) errors.address = "Escribe la dirección de entrega.";
+      if (place === "mall" && !mall) errors.point = "Elige un centro comercial.";
+      if (place === "home" && !locationValue) errors.district = "Elige tu distrito.";
+      if (!place && selectedOption?.requiresDistrict && !locationValue.trim()) errors.district = isShalom ? "Escribe tu ciudad y distrito." : "Escribe tu distrito.";
+      if (needsAddress && !address.trim()) errors.address = "Escribe la dirección de entrega.";
     } else {
       if (!locationScope) errors.location = "Selecciona una opción de entrega.";
       if ((locationScope === "punto_medio" || locationScope === "shalom") && !locationValue.trim()) errors.district = isShalom ? "Escribe tu ciudad y distrito." : "Escribe tu distrito.";
     }
-    if (Object.keys(errors).length) { setFieldErrors(errors); return; }
+    if (Object.keys(errors).length) {
+      if (selectedOption) setOptionList("closed");
+      setFieldErrors(errors);
+      return;
+    }
 
     sendingRef.current = true;
     setSavingContact(true);
@@ -369,8 +433,8 @@ export default function CartPage() {
             phone,
             deliveryOptionId: selectedOption.id,
             deliveryPointId: pointId && pointId !== "__otro" ? pointId : undefined,
-            pointText: !pointId || pointId === "__otro" ? pointText.trim() || undefined : undefined,
-            district: locationValue.trim() || undefined,
+            pointText: place === "home" ? "Entrega a domicilio" : !pointId || pointId === "__otro" ? pointText.trim() || undefined : undefined,
+            district: mall?.district || locationValue.trim() || undefined,
             address: address.trim() || undefined,
             notes: notes.trim() || undefined,
             submissionKey: submissionKeyRef.current,
@@ -399,6 +463,8 @@ export default function CartPage() {
       setOptionId("");
       setPointId("");
       setPointText("");
+      setPlace("");
+      setOptionList("open");
       setAddress("");
       setNotes("");
       setContactOpen(false);
@@ -427,7 +493,7 @@ export default function CartPage() {
           </div>
         </div>
 
-        <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
+        <div className={`grid min-w-0 items-start gap-5 lg:gap-6 ${isEmpty ? "" : "lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr]"}`}>
           <section aria-label="Equipos en tu carrito" className="surface-card soft-outline min-w-0 px-4 sm:px-6">
             {loadError && <div role="alert" className="mb-4 rounded-[18px] border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}<button type="button" onClick={loadCart} className="ml-3 min-h-11 rounded-full border border-red-300 bg-white px-4 py-2 font-semibold">Reintentar</button></div>}
             {loading && !items.length && (
@@ -455,7 +521,7 @@ export default function CartPage() {
             {!loading && !items.length && (
               <div className="py-8 text-center">
                 <h2 className="text-2xl font-semibold text-[color:var(--foreground)]">Tu carrito está vacío.</h2>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[color:var(--foreground-soft)]">Descubre los equipos recién publicados o explora por categoría.</p>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[color:var(--foreground-soft)]">Agrega un equipo y envíanos tu solicitud sin pagar nada todavía.</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-3">
                   <Link href="/novedades" className="inline-flex min-h-11 items-center rounded-full bg-[color:var(--accent)] px-5 py-2 text-sm font-semibold text-white">Ver últimas llegadas</Link>
                   <Link href="/categorias" className="inline-flex min-h-11 items-center rounded-full border border-black/10 bg-white px-5 py-2 text-sm font-semibold text-[color:var(--foreground)]">Explorar categorías</Link>
@@ -498,7 +564,7 @@ export default function CartPage() {
               const ram = formatRam(facts.ram);
               const storage = facts.storage;
               const color = String(row?.product?.color || row?.staged?.color || facts.notes?.color || "").trim();
-              const sku = publicSku(row?.product?.sku || row?.staged?.sku);
+              const sku = publicSku(catalogRowSku(row));
               return (
                 <article key={row.id} aria-label={title} className="grid min-w-0 grid-cols-[88px_minmax(0,1fr)] gap-x-4 gap-y-4 border-b border-[color:var(--border)] py-5 last:border-b-0 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-x-5 sm:py-6">
                   <button
@@ -562,7 +628,7 @@ export default function CartPage() {
             })}
           </section>
 
-          <aside aria-label="Resumen del pedido" className="surface-card soft-outline min-w-0 p-5 sm:p-6 lg:sticky lg:top-24">
+          {isEmpty ? <AvailablePicks title="Equipos disponibles ahora" /> : <aside aria-label="Resumen del pedido" className="surface-card soft-outline min-w-0 p-5 sm:p-6 lg:sticky! lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <h2 className="text-lg font-semibold tracking-tight text-[color:var(--foreground)]">Resumen del pedido</h2>
             {loading && !items.length ? (
               <div className="mt-5 space-y-3">
@@ -578,7 +644,6 @@ export default function CartPage() {
                 <p className="text-xs leading-5">La entrega y cualquier cargo según el medio de pago se confirman antes del pago. Esta solicitud no realiza un cobro.</p>
               </div>
             )}
-            {extendedDelivery && items.length > 0 && <DeliveryOptions className="mt-4" source="cart" message={deliveryQuote} />}
             <button
               disabled={!items.length || loading}
               onClick={openContact}
@@ -586,7 +651,8 @@ export default function CartPage() {
             >
               Realizar solicitud de pedido
             </button>
-          </aside>
+          </aside>}
+          {extendedDelivery && items.length > 0 && <DeliveryOptions className="surface-card soft-outline min-w-0 sm:p-6 lg:col-start-1 lg:row-start-2" source="cart" message={deliveryQuote} />}
         </div>
       </div>
 
@@ -619,17 +685,40 @@ export default function CartPage() {
               {deliveryOptions === null ? (
                 <div className="text-sm text-[color:var(--foreground-soft)]" role="status">Cargando opciones de entrega…</div>
               ) : useConfiguredOptions ? (
-                <fieldset className="grid gap-2">
-                  <legend className="text-sm font-semibold">Opción de entrega</legend>
-                  {deliveryOptions.map((option) => (
-                    <label key={option.id} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[16px] border px-4 py-3 text-sm ${optionId === option.id ? "border-[color:var(--accent)] bg-[color:var(--accent-soft)]" : "border-black/10 bg-white"}`}>
+                <fieldset ref={optionsRef} aria-label="Opción de entrega" className="grid gap-2">
+                  <legend className="flex min-h-11 w-full items-center justify-between text-sm font-semibold">Opción de entrega
+                  {optionsFolded && (
+                    <button
+                      type="button"
+                      aria-label="Cambiar opción de entrega"
+                      onClick={() => {
+                        setOptionList("open");
+                        requestAnimationFrame(() => optionsRef.current?.querySelector<HTMLInputElement>("input:checked")?.focus());
+                      }}
+                      className="min-h-11 pl-4 text-sm font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline"
+                    >
+                      Cambiar
+                    </button>
+                  )}
+                  </legend>
+                  {formOptions.filter((option) => !optionsFolded || (optionId === option.id && place === option.place)).map((option) => (
+                    <React.Fragment key={`${option.id}-${option.place}`}>
+                    <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-[16px] border px-4 py-3 text-sm ${optionId === option.id && place === option.place ? "border-[color:var(--accent)] bg-[color:var(--accent-soft)]" : "border-black/10 bg-white"}`}>
                       <input
                         type="radio"
                         name="delivery-option"
                         className="mt-1 h-4 w-4"
-                        checked={optionId === option.id}
+                        checked={optionId === option.id && place === option.place}
+                        onKeyDown={(event) => { arrowKeyRef.current = event.key.startsWith("Arrow"); }}
+                        onPointerDown={() => { arrowKeyRef.current = false; }}
+                        onClick={() => {
+                          setOptionList(arrowKeyRef.current ? "keys" : "closed");
+                          if (!arrowKeyRef.current) requestAnimationFrame(() => optionsRef.current?.scrollIntoView({ block: "nearest" }));
+                          arrowKeyRef.current = false;
+                        }}
                         onChange={() => {
                           setOptionId(option.id);
+                          setPlace(option.place);
                           setPointId("");
                           setPointText("");
                           setLocationValue("");
@@ -641,14 +730,16 @@ export default function CartPage() {
                         <span className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
                           {option.name}
                           <span className="text-xs font-medium text-[color:var(--foreground-soft)]">
-                            {option.cost > 0 ? `S/ ${option.cost.toFixed(2)}` : option.costNote || "Sin costo"}
+                            {option.place === "mall" && mall ? `S/ ${mall.cost}` : option.cost > 0 ? `S/ ${option.cost.toFixed(2)}` : option.costNote || "Sin costo"}
                           </span>
                         </span>
-                        {option.description && <span className="mt-0.5 block font-normal text-[color:var(--foreground-soft)]">{option.description}</span>}
+                        {option.description && !(optionsFolded && option.place) && <span className="mt-0.5 block font-normal text-[color:var(--foreground-soft)]">{option.description}</span>}
                         {option.schedule && <span className="mt-0.5 block text-xs font-normal text-[color:var(--foreground-soft)]">Horario: {option.schedule}</span>}
                         {option.conditions && <span className="mt-0.5 block text-xs font-normal text-[color:var(--foreground-soft)]">{option.conditions}</span>}
                       </span>
                     </label>
+                    {showOptionFields && option.place && place === option.place && <div className="mt-2 grid gap-4">{placeFields}</div>}
+                    </React.Fragment>
                   ))}
                   {fieldErrors.location && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.location}</span>}
                 </fieldset>
@@ -666,23 +757,23 @@ export default function CartPage() {
                 >
                   <option value="">Selecciona una opción de entrega</option>
                   <option value="almacen">Recoger en almacén · Sin costo</option>
-                  <option value="punto_medio">Entrega en punto medio · Por calcular</option>
+                  <option value="punto_medio">{extendedDelivery ? "Entrega en centro comercial o a domicilio" : "Entrega en punto medio"} · Por calcular</option>
                   <option value="shalom">Envío por Shalom · Por calcular</option>
                 </select>
                 {fieldErrors.location && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.location}</span>}
                 </label>
               )}
 
-              {extendedDelivery && !(deliveryOptions || []).some((option) => /domicilio|delivery/i.test(`${option.code || ""} ${option.name || ""}`)) && (
+              {extendedDelivery && !formOptions.some((option) => /domicilio|delivery/i.test(`${option.code || ""} ${option.name || ""}`)) && (
                 <p className="text-sm text-[color:var(--foreground-soft)]">
-                  ¿Prefieres delivery a domicilio en Lima? Es bajo cotización y pagas el equipo al recibirlo.{" "}
+                  ¿Prefieres entrega a domicilio? Llegamos a {HOME_DISTRICTS_TEXT}. El costo se calcula según tu dirección y pagas el equipo al recibirlo.{" "}
                   <a href={whatsappUrl(deliveryQuote)} target="_blank" rel="noopener noreferrer" onClick={() => trackCatalogEvent("click_delivery_quote", { source: "cart" })} className="font-semibold text-[color:var(--accent-strong)] underline-offset-4 hover:underline">Cotizar domicilio por WhatsApp</a>
                 </p>
               )}
               {!useConfiguredOptions && locationScope === "punto_medio" && <p className="text-sm text-[color:var(--foreground-soft)]">Pago contraentrega: no pagas ningún adelanto. Pagas el equipo al recibirlo. Coordinaremos el punto de encuentro y el costo de la entrega por WhatsApp según tu distrito.</p>}
               {!useConfiguredOptions && isShalom && <p className="rounded-[16px] border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-950">El envío por Shalom se realiza previo pago total del equipo. Coordinaremos la agencia de destino y el costo por WhatsApp.</p>}
 
-              {useConfiguredOptions && selectedOption && selectedOption.kind !== "pickup" && selectedOption.code !== "punto_medio" && !isShalom && (pointsForOption.length > 0 || selectedOption.requiresPoint) && (
+              {useConfiguredOptions && showOptionFields && selectedOption && selectedOption.kind !== "pickup" && selectedOption.code !== "punto_medio" && !isShalom && (pointsForOption.length > 0 || selectedOption.requiresPoint) && (
                 <label className="grid gap-1.5 text-sm font-semibold">Punto de encuentro{selectedOption.requiresPoint ? "" : " (opcional)"}
                   {pointsForOption.length > 0 && (
                     <select value={pointId} onChange={(e) => { setPointId(e.target.value); setFieldErrors((value) => ({ ...value, point: "" })); }} className="px-4 py-3">
@@ -700,7 +791,7 @@ export default function CartPage() {
                 </label>
               )}
 
-              {((useConfiguredOptions && selectedOption?.requiresDistrict) || (!useConfiguredOptions && (locationScope === "punto_medio" || locationScope === "shalom"))) && (
+              {((useConfiguredOptions && showOptionFields && !place && selectedOption?.requiresDistrict) || (!useConfiguredOptions && (locationScope === "punto_medio" || locationScope === "shalom"))) && (
                 isShalom ? <label className="grid gap-1.5 text-sm font-semibold">Ciudad y distrito de destino
                 <input
                   value={locationValue}
@@ -717,18 +808,20 @@ export default function CartPage() {
                 : <DistrictPicker value={locationValue} onChange={(value) => { setLocationValue(value); setFieldErrors((current) => ({ ...current, district: "" })); }} error={fieldErrors.district} />
               )}
 
-              {useConfiguredOptions && selectedOption?.requiresAddress && (
-                <label className="grid gap-1.5 text-sm font-semibold">Dirección de entrega
-                  <input value={address} onChange={(e) => { setAddress(e.target.value); setFieldErrors((value) => ({ ...value, address: "" })); }} className="px-4 py-3 font-normal" autoComplete="street-address" maxLength={200} />
-                  {fieldErrors.address && <span role="alert" className="text-xs font-medium text-red-600">{fieldErrors.address}</span>}
-                </label>
-              )}
+              {useConfiguredOptions && showOptionFields && !place && needsAddress && addressField}
 
               <label className="grid gap-1.5 text-sm font-semibold">Observaciones (opcional)
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} className="px-4 py-3 font-normal" placeholder="Ej.: horario en que puedes recibirlo" />
               </label>
             </div>
 
+            {showOptionFields && optionChosen && (
+              <dl className="mt-4 grid gap-1.5 rounded-[16px] bg-[color:var(--surface-muted)] p-4 text-sm">
+                <div className="flex justify-between gap-3"><dt>Equipos con IGV</dt><dd className="shrink-0 tabular-nums">{formatSoles(totalWithIgv)}</dd></div>
+                <div className="flex justify-between gap-3"><dt>Entrega</dt><dd className="shrink-0 tabular-nums">{place === "mall" && !mall ? "Elige el lugar" : deliveryCost === undefined ? "Por calcular" : deliveryCost > 0 ? formatSoles(deliveryCost) : "Gratis"}</dd></div>
+                <div className="flex items-baseline justify-between gap-3 pt-1 font-semibold"><dt>{deliveryCost === undefined ? "Total sin la entrega" : "Total con entrega"}</dt><dd className="shrink-0 text-lg tabular-nums">{formatSoles(totalWithIgv + (deliveryCost || 0))}</dd></div>
+              </dl>
+            )}
             {contactError && <div role="alert" className="mt-4 text-sm text-red-600">{contactError}</div>}
             </div>
             <div className="shrink-0 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
@@ -739,6 +832,10 @@ export default function CartPage() {
               >
                 {savingContact ? "Enviando…" : "Enviar solicitud"}
               </button>
+              <p className="mt-2.5 text-center text-xs leading-5 text-[color:var(--foreground-soft)]">
+                Usamos tus datos solo para atender esta solicitud.{" "}
+                <a href="/privacidad" target="_blank" rel="noopener" className="underline underline-offset-2">Política de privacidad</a>
+              </p>
             </div>
             </form>
           </div>

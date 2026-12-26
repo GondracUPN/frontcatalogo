@@ -52,11 +52,12 @@ export const CAMPAIGNS: Record<string, Campaign> = {
     copy: { eyebrow: "Navidad en Macsomenos", title: "Este año, regala Apple.", text: "MacBook, iPhone, iPad y Apple Watch con fotos reales de cada unidad y precio con IGV.", cta: "Elegir un regalo", ctaUrl: ALL },
   },
   ano_nuevo: {
-    key: "ano_nuevo", layout: "typographic", tone: "dark", font: "serif", motif: "gold",
-    palette: { bg: "#0b0d14", surface: "#161a26", ink: "#f5f1e6", inkSoft: "#b9bcc8", accent: "#d9b25f", onAccent: "#1a1408", line: "#d9b25f" },
-    site: { accent: "#8a5a00", accentStrong: "#6e4800", accentSoft: "#fbf3df" },
-    banner: { bg: "#0b0d14", text: "#ecd49a" },
+    key: "ano_nuevo", layout: "typographic", tone: "light", font: "sans", motif: "gold",
+    palette: { bg: "#b10d27", surface: "#86091c", ink: "#ffffff", inkSoft: "#ffe9ec", accent: "#ffffff", onAccent: "#b00d27", line: "#ffc61a" },
+    site: { accent: "#b8102b", accentStrong: "#8f0b20", accentSoft: "#fdeaec" },
+    banner: { bg: "#86091c", text: "#ffffff" },
     copy: { eyebrow: "Año nuevo", title: "Año nuevo, equipo nuevo.", text: "Empieza el año con un Mac, iPhone o iPad revisado, con su batería y su precio a la vista.", cta: "Ver equipos", ctaUrl: ALL },
+    prefer: ["macbook", "iphone", "ipad", "watch"],
   },
   san_valentin: {
     key: "san_valentin", layout: "arch", tone: "light", font: "serif", motif: "heart",

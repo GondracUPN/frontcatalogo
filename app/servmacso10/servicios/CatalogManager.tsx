@@ -1,9 +1,10 @@
 "use client";
-import { accessorySku, isAccessory } from "@/lib/accessories";
+import { accessorySku, hasAccessorySku, isAccessory } from "@/lib/accessories";
 import SaleQuantityField, { parseSaleQuantity, saleTotal } from "./SaleQuantityField";
 import React from "react";
 import SaleClientPhoto, { type ClientPhotoUpload } from "./SaleClientPhoto";
 import SalePlaceField from "./SalePlaceField";
+import DeliveryCostField from "./DeliveryCostField";
 import IncludedStockAccessories, { initialStockSelection, isOtherUnitAccessoryConflict, isStockAccessoryConflict, stockSelectionPayload, type StockAccessorySelection } from "./IncludedStockAccessories";
 import dynamic from "next/dynamic";
 import { listAdminCatalog, listStaged, markProductSold, unpublishProduct } from "../../actions";
@@ -152,7 +153,7 @@ function matchesSearch(value: unknown, search: string) {
 }
 
 function skuSortValue(row: CatalogRow) {
-  return (isAccessory(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)).toUpperCase();
+  return (hasAccessorySku(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)).toUpperCase();
 }
 
 function skuSortParts(value: string) {
@@ -203,6 +204,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
     customerKind: "tranquilo" | "medio" | "regateador";
     salePlaceType: "" | "almacen" | "otro";
     saleLocation: string;
+    deliveryCost: string;
     clientPhotoUrl?: string;
     accesoriosStock?: StockAccessorySelection | null;
   } | null>(null);
@@ -312,7 +314,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
       .filter((row) => categoryFilter === "all" || rowCategory(row) === categoryFilter)
       .filter((row) => {
         if (!term) return true;
-        const mainSku = (isAccessory(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)).toLowerCase();
+        const mainSku = (hasAccessorySku(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)).toLowerCase();
         const title = String(row.product?.title || row.staged?.title || row.slug || "");
         return matchesSearch(title, term) || mainSku.includes(term) || linkedSkuRowsFor(row).some((linked: any) =>
           displaySku(linked?.sku).toLowerCase().includes(term) || matchesSearch(linked?.title, term)
@@ -335,7 +337,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
     return [
       product.variant_group || staged.variant_group ? `Grupo: ${product.variant_group || staged.variant_group}` : "",
       `Estado: ${conditionLabel(conditionOf(row))}`,
-      product.sku || staged.sku ? `SKU: ${(isAccessory(row) ? accessorySku(row) : displaySku(product.sku || staged.sku))}` : "",
+      product.sku || staged.sku ? `SKU: ${(hasAccessorySku(row) ? accessorySku(row) : displaySku(product.sku || staged.sku))}` : "",
       product.title || staged.title ? "" : "",
       !isIndependentUnit(row) && product.stock ? `Stock: ${product.stock}` : "",
       product.status === "sold" ? "Vendido" : "",
@@ -454,7 +456,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                     </div>
                   </td>
                   <td data-label="SKU" className="p-2 text-xs text-gray-600">
-                    {entry.rows.map((row) => (isAccessory(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku))).filter(Boolean).join(", ") || "-"}
+                    {entry.rows.map((row) => (hasAccessorySku(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku))).filter(Boolean).join(", ") || "-"}
                   </td>
                   <td data-label="Precio" className="p-2 text-gray-900">
                     Desde S/ {groupMinPrice.toFixed(2)}
@@ -479,7 +481,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                     {variantLabel(row) && <div className="mt-1 text-xs font-normal text-gray-500">{variantLabel(row)}</div>}
                   </td>
                   <td data-label="SKU" className="p-2 text-gray-900">
-                    <div>{(isAccessory(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)) || "-"}</div>
+                    <div>{(hasAccessorySku(row) ? accessorySku(row) : displaySku(row.product?.sku || row.staged?.sku)) || "-"}</div>
                     {isIndependentUnit(row) && <div className="mt-1 text-xs text-gray-500">Equipo independiente</div>}
                   </td>
                   <td data-label="Precio" className="p-2 text-gray-900">S/ {Number(row.product?.price || 0).toFixed(2)}</td>
@@ -532,6 +534,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                         customerKind: "tranquilo",
                         salePlaceType: "",
                         saleLocation: "",
+            deliveryCost: "",
                       })}
                       className="rounded bg-amber-600 p-2 text-white hover:bg-amber-700"
                       aria-label="Marcar producto como vendido"
@@ -624,6 +627,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                           customerKind: "tranquilo",
                           salePlaceType: "",
                           saleLocation: "",
+            deliveryCost: "",
                         })}
                         className="rounded bg-amber-600 p-2 text-white hover:bg-amber-700"
                         aria-label={`Marcar ${displaySku(linked.sku)} como vendido`}
@@ -766,6 +770,17 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
               labelClassName="block text-sm text-gray-700 mb-1"
               inputClassName="w-full border rounded px-3 py-2 mb-4"
             />
+            <DeliveryCostField
+              value={soldModal.deliveryCost}
+              onChange={(deliveryCost) => setSoldModal((m) => m ? { ...m, deliveryCost } : m)}
+              contact={soldModal.customerPhone}
+              productId={soldModal.row.product?.id}
+              placeType={soldModal.salePlaceType}
+              location={soldModal.saleLocation}
+              disabled={selling}
+              labelClassName="block text-sm text-gray-700 mb-1"
+              inputClassName="w-full border rounded px-3 py-2"
+            />
             {isAccessory(soldModal.row) && (
               <SaleQuantityField
                 disabled={selling}
@@ -793,6 +808,10 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                       alert("Indica una cantidad entera entre 1 y el stock disponible");
                       return;
                     }
+                    if (soldModal.salePlaceType === "otro" && !soldModal.saleLocation.trim()) {
+                      alert("Elige a dónde se entregó");
+                      return;
+                    }
                     if (!soldModal.customerName.trim() || !soldModal.customerPhone.trim()) {
                       alert("Completa el nombre y el número o usuario de WhatsApp del cliente");
                       return;
@@ -814,6 +833,7 @@ export default function CatalogManager({ initialItems, inventoryItems = [], canD
                         customerKind: soldModal.customerKind,
                         salePlaceType: soldModal.salePlaceType,
                         saleLocation: soldModal.salePlaceType === "otro" ? soldModal.saleLocation : "",
+                        deliveryCost: soldModal.deliveryCost,
                         stagedId: soldModal.unit?.id || undefined,
                         ...stockSelectionPayload(soldModal.accesoriosStock),
                         ...(looseAccessory ? { cantidad: quantity } : {}),

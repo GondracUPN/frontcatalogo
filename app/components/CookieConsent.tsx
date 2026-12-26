@@ -84,7 +84,7 @@ export default function CookieConsent() {
   const showBanner = ready && !consent && !panelOpen && !inPreview;
   const buttonBase = "min-h-11 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)]";
   const mainButton = `${buttonBase} bg-[color:var(--foreground)] text-white hover:opacity-90`;
-  const compactButton = "min-h-11 flex-1 rounded-full px-4 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)] sm:flex-none";
+  const compactButton = "min-h-11 flex-1 rounded-full px-3 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--accent)] sm:flex-none";
   const secondaryButton = `${buttonBase} border border-black/15 bg-white text-[color:var(--foreground)] hover:bg-[color:var(--surface-muted)]`;
 
   return (
@@ -108,11 +108,10 @@ gtag('config', '${GOOGLE_ADS_ID}');`}
           aria-label="Aviso de cookies"
           className="fixed inset-x-0 bottom-0 z-[60] px-2 pb-[max(8px,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
         >
-          <div className="mx-auto flex max-w-5xl flex-col gap-3 rounded-2xl border border-black/10 bg-white/95 px-4 py-3 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur sm:flex-row sm:items-center sm:gap-5">
+          <div className="mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-black/10 bg-white/95 px-3 py-2.5 shadow-[0_10px_30px_rgba(15,23,42,0.12)] backdrop-blur sm:flex-row sm:items-center sm:gap-5">
             <p className="text-xs leading-5 text-[color:var(--foreground-soft)] sm:flex-1">
-              Usamos cookies para que tu visita sea más fluida, entender cómo se usa la tienda y mejorar nuestras
-              campañas. Si pulsas «Aceptar», nos das tu permiso; también puedes elegir cuáles permitir.{" "}
-              <Link href="/cookies" className="font-medium text-[color:var(--foreground)] underline underline-offset-2">Ver política de cookies</Link>
+              Con tu permiso usamos cookies para medir visitas y anuncios.{" "}
+              <Link href="/privacidad#cookies" className="font-medium text-[color:var(--foreground)] underline underline-offset-2">Privacidad y cookies</Link>
             </p>
             <div className="flex shrink-0 gap-2">
               <button
@@ -158,7 +157,7 @@ gtag('config', '${GOOGLE_ADS_ID}');`}
               <h2 id="cookie-panel-title" className="text-base font-semibold text-[color:var(--foreground)]">Configurar cookies</h2>
               <p className="mt-1 text-xs leading-5 text-[color:var(--foreground-soft)]">
                 Elige qué cookies opcionales aceptas.{" "}
-                <Link href="/cookies" className="text-[color:var(--accent)] underline underline-offset-2" onClick={() => setPanelOpen(false)}>Ver detalle</Link>
+                <Link href="/privacidad#cookies" className="text-[color:var(--accent)] underline underline-offset-2" onClick={() => setPanelOpen(false)}>Ver detalle</Link>
               </p>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">

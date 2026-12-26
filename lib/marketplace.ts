@@ -1,4 +1,4 @@
-import { isAccessory, accessoryState, accessorySku, getAccessoryPack } from "@/lib/accessories";
+import { isAccessory, accessoryState, accessorySku, hasAccessorySku, getAccessoryPack } from "@/lib/accessories";
 import { compatibleModelsOf, compatibleModelsText } from "@/lib/accessory-compatibility";
 import { buildAppleWatchTitle, cleanAppleWatchTitle } from "@/lib/watch";
 import { formatWarrantyDate, warrantyStatus } from "@/lib/warranty";
@@ -477,12 +477,19 @@ function iphoneExtraLines(product: MarketplaceProduct, facts: ProductFacts) {
   return lines;
 }
 
-const MARKETPLACE_CLOSING = [
+const marketplaceClosing = (deliveryLines: string[]) => [
   "Se entrega boleta de compra USA",
   "Producto sin igv , si requiere boleta o factura + 18% igv al precio final acordado",
-  "Aceptamos pagos con tarjeta de crédito +3.5% 💳",
-  "🔸 Contraentrega en Centros Comerciales o en Almacén en Surco 🔸",
+  "Aceptamos pagos con tarjeta de crédito +4% de comisión 💳",
+  ...deliveryLines,
   "🛑 No Mercado Pago 🛑",
+];
+
+const EQUIPMENT_DELIVERY = ["🔸 Contraentrega en Centros Comerciales o en Almacén en Surco 🔸"];
+// Solo accesorios: la entrega fuera del almacén se cobra aparte.
+const ACCESSORY_DELIVERY = [
+  "🔸 Contraentrega GRATIS en Almacén en Surco 🔸",
+  "🔸 Contraentrega en Centros Comerciales u otros puntos tiene costo adicional 🔸",
 ];
 
 export function generateMarketplaceDescription(product: MarketplaceProduct) {
@@ -490,7 +497,7 @@ export function generateMarketplaceDescription(product: MarketplaceProduct) {
     const pack = getAccessoryPack(product);
     const prices = pack ? [`Precio por unidad: S/ ${generateMarketplacePrice(product)}`, `${pack.label} de ${pack.units} unidades: S/ ${pack.price.toFixed(2)}`, ""] : [];
     const compatible = compatibleModelsText(compatibleModelsOf(product));
-    return [`Se remata ${text(product.title)}`, "", `Estado: ${accessoryState(product)}`, "", ...(compatible ? [compatible, ""] : []), ...prices, ...MARKETPLACE_CLOSING].join("\n");
+    return [`Se remata ${text(product.title)}`, "", `Estado: ${accessoryState(product)}`, "", ...(compatible ? [compatible, ""] : []), ...prices, ...marketplaceClosing(ACCESSORY_DELIVERY)].join("\n");
   }
   const facts = productFacts(product);
   const battery = !isSealed(facts) && facts.batteryHealth
@@ -508,7 +515,7 @@ export function generateMarketplaceDescription(product: MarketplaceProduct) {
   const closingLines = [
     operative,
     `Estado estético: ${aestheticState(facts)}`,
-    ...MARKETPLACE_CLOSING,
+    ...marketplaceClosing(EQUIPMENT_DELIVERY),
   ];
   return [
     introLine(facts),
@@ -582,7 +589,7 @@ export function generateMarketplaceTags(product: MarketplaceProduct) {
 
 export function generateMarketplaceData(product: MarketplaceProduct): MarketplaceData {
   const facts = productFacts(product);
-  const displaySku = isAccessory(product) ? accessorySku(product) : undefined;
+  const displaySku = hasAccessorySku(product) ? accessorySku(product) : undefined;
   return {
     sku: displaySku || facts.sku,
     displaySku,

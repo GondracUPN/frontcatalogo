@@ -16,6 +16,25 @@ async function main() {
   const legacyAccessory = { category: 'otros', product: { sku: 'acc-lot-509' }, staged: { category: 'accesorios', sku: 'acc-lot-509', notes: { accessoryCode: 16 } } };
   assert.equal(display.exports.catalogFacts(legacyAccessory).sku, 'ACC-16');
   assert.equal(display.exports.catalogFacts({ ...legacyAccessory, staged: { ...legacyAccessory.staged, notes: JSON.stringify({ accessoryCode: 16 }) } }).sku, 'ACC-16');
+  const bundle = async (file) => {
+    const out = await build({ entryPoints: [path.join(__dirname, file)], bundle: true, platform: 'node', format: 'cjs', write: false, alias: { '@': path.join(__dirname, '..') } });
+    const m = { exports: {} }; new Function('module', 'exports', out.outputFiles[0].text)(m, m.exports); return m.exports;
+  };
+  const { catalogRowSku } = await bundle('../lib/accessories.ts');
+  const { searchableText, searchTerms, matchesTerms } = await bundle('../lib/catalog-search.ts');
+  const { productWhatsAppMessage } = await bundle('../lib/store-config.ts');
+  const { cartDeliveryQuoteMessage } = await bundle('../lib/delivery-options.ts');
+  assert.equal(catalogRowSku(legacyAccessory), 'ACC-16');
+  // Caso real: Beats sincronizados y guardados en «Otros».
+  const other = { category: 'otros', product: { sku: 'acc-lot-510' }, staged: { category: 'otros', sku: 'acc-lot-510', notes: { accessoryCode: 17 } } };
+  assert.equal(catalogRowSku(other), 'ACC-17');
+  assert.equal(display.exports.catalogFacts(other).sku, 'ACC-17');
+  assert.equal(generateMarketplaceData({ ...other, sku: 'acc-lot-510', title: 'Beats Solo 4', price: 10 }).sku, 'ACC-17');
+  assert.equal(catalogRowSku({ category: 'macbook', product: { sku: 'MS-374' } }), 'MS-374');
+  for (const q of ['ACC-16', 'acc 16', 'acc16', 'SKU ACC-16']) assert.ok(matchesTerms(searchableText(legacyAccessory), searchTerms(q)), q);
+  for (const q of ['ACC-509', 'acc-lot-509']) assert.ok(!matchesTerms(searchableText(legacyAccessory), searchTerms(q)), q);
+  assert.match(productWhatsAppMessage({ title: 'Cable', slug: 'cable', price: 10, sku: catalogRowSku(legacyAccessory) }), /SKU: ACC-16\n/);
+  assert.match(cartDeliveryQuoteMessage([{ title: 'Cable', sku: catalogRowSku(legacyAccessory) }, { title: 'Mac', sku: 'MS-374' }]), /SKU ACC-16[\s\S]*SKU 374/);
   const lotPublication = generateMarketplaceData({ ...legacyAccessory, sku: 'acc-lot-509', title: 'Cable USB-C', price: 10 });
   assert.equal(lotPublication.sku, 'ACC-16', 'Facebook recibe el código comercial, no el lote de sincronización');
   assert.equal(JSON.parse(JSON.stringify(lotPublication)).sku, lotPublication.displaySku, 'el envío usa el mismo SKU que la vista previa');
@@ -41,7 +60,12 @@ async function main() {
     assert.equal(data.displaySku, 'ACC-374');
     assert.equal(data.sku, 'ACC-374', 'envía el código comercial a Facebook');
     assert.equal(data.estadoMarketplace, state === 'Sellado' ? 'Nuevo' : 'Usado: como nuevo');
-    assert.doesNotMatch(JSON.stringify(data), /costo|garantía|No incluye|No cuenta|No incluye: caja/i);
+    assert.match(data.descripcion, /tarjeta de crédito \+4% de comisión/);
+    assert.match(data.descripcion, /Contraentrega GRATIS en Almacén en Surco/);
+    const deliveryCost = 'Contraentrega en Centros Comerciales u otros puntos tiene costo adicional';
+    assert.ok(data.descripcion.includes(deliveryCost));
+    // Fuera de esa línea, «costo» sigue prohibido: no debe filtrarse el costo de compra.
+    assert.doesNotMatch(JSON.stringify(data).replace(deliveryCost, ''), /costo|garantía|No incluye|No cuenta|No incluye: caja/i);
   }
   // El nombre del accesorio puede mencionar equipos sin activar su plantilla.
   const charger = generateMarketplaceData({ sku: 'a', category: 'accesorios', title: 'Cargador MacBook Pro', price: 65, product_condition: 'Usado' });

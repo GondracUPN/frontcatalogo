@@ -160,8 +160,12 @@ const SERIES_OPTIONS = [
   { key: "sessions", label: "Sesiones", unit: "sesiones" },
   { key: "visitors", label: "Visitantes únicos estimados", unit: "visitantes" },
   { key: "product_views", label: "Vistas de productos", unit: "vistas" },
-  { key: "interest", label: "Interés (WhatsApp + carrito)", unit: "acciones" },
+  { key: "add_to_cart", label: "Al carrito", unit: "equipos" },
+  { key: "whatsapp_product", label: "WhatsApp por un equipo", unit: "clics" },
+  { key: "whatsapp_general", label: "WhatsApp genérico", unit: "clics" },
 ] as const;
+
+const people = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? `persona ${one}` : `personas ${many}`}`;
 
 function OverviewTab({ from, to, group, multiDay }: { from: string; to: string; group: Group; multiDay: boolean }) {
   const state = useLoad<any>(() => overviewAction(from, to, group), [from, to, group]);
@@ -179,7 +183,22 @@ function OverviewTab({ from, to, group, multiDay }: { from: string; to: string; 
             <Kpi label="Sesiones" metric={c.sessions} note={`Solo visitantes que aceptaron analíticas${data.anonymousShare !== null ? ` (${data.anonymousShare}% de las visitas fueron anónimas)` : ""}.`} />
             <Kpi label="Visitantes únicos estimados" metric={c.visitors} note="Estimación con identificador aleatorio; no identifica personas." />
             <Kpi label="Vistas de productos" metric={c.product_views} />
-            <Kpi label="Interés" metric={c.interest} note="Clics en WhatsApp + añadidos al carrito." />
+          </div>
+
+          <section aria-labelledby="interes-titulo" className="space-y-2">
+            <h3 id="interes-titulo" className="font-semibold text-gray-900">Interés de los clientes, de más a menos serio</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Kpi label="Al carrito" metric={c.add_to_cart} note={`Eligieron un equipo para pedirlo. ${people(data.people.cart, "lo hizo", "lo hicieron")}.`} />
+              <Kpi label="WhatsApp por un equipo" metric={c.whatsapp_product} note={`Preguntaron por un producto concreto. ${people(data.people.whatsapp_product, "solo preguntó", "solo preguntaron")}, sin usar el carrito.`} />
+              <Kpi label="WhatsApp genérico" metric={c.whatsapp_general} note={`Mensaje general, sin elegir equipo. ${people(data.people.whatsapp_general, "no pasó", "no pasaron")} de ahí.`} />
+            </div>
+            <p className="text-xs text-gray-500">
+              El número grande cuenta clics; «personas», una vez a cada visitante que aceptó cookies, según lo más lejos que llegó.
+              {c.delivery_quotes.current ? ` Aparte, hubo ${fmt(c.delivery_quotes.current)} ${c.delivery_quotes.current === 1 ? "clic" : "clics"} en «Cotizar entrega» por WhatsApp.` : ""}
+            </p>
+          </section>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Kpi label="Solicitudes de compra" metric={c.requests} />
             <Kpi label="Ventas entregadas (web)" metric={c.delivered} note="Solicitudes web marcadas como entregadas." />
             <Kpi label="Ventas registradas (todas)" metric={c.salesAmount} format={money} note={`${fmt(c.salesRecorded.current)} ventas en el panel (antes ${fmt(c.salesRecorded.previous)}).`} />
@@ -236,7 +255,7 @@ function OverviewTab({ from, to, group, multiDay }: { from: string; to: string; 
 
 function ProductsTab({ from, to }: { from: string; to: string }) {
   const state = useLoad<any>(() => productsAction(from, to), [from, to]);
-  const [sort, setSort] = React.useState<"views" | "interest" | "requests" | "sold" | "salePerView">("views");
+  const [sort, setSort] = React.useState<"views" | "add_to_cart" | "whatsapp" | "requests" | "sold" | "salePerView">("views");
   const data = state.data;
   const items = React.useMemo(() => {
     if (!data) return [];
@@ -248,11 +267,12 @@ function ProductsTab({ from, to }: { from: string; to: string }) {
       <Status loading={state.loading} error={state.error} />
       {data && (
         <>
-          <Card title="Rendimiento por producto" note="Vista → interés → solicitud → confirmación → venta. Las tasas se calculan sobre las vistas del mismo periodo.">
+          <Card title="Rendimiento por producto" note="Vista → carrito → solicitud → confirmación → venta. WhatsApp cuenta solo las consultas por ese equipo. Las tasas se calculan sobre las vistas del mismo periodo.">
             <label className="mb-3 flex items-center gap-2 text-sm">Ordenar por
               <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="min-h-10 rounded-lg border border-gray-300 px-2">
                 <option value="views">Vistas</option>
-                <option value="interest">Interés</option>
+                <option value="add_to_cart">Carrito</option>
+                <option value="whatsapp">WhatsApp</option>
                 <option value="requests">Solicitudes</option>
                 <option value="sold">Ventas</option>
                 <option value="salePerView">Conversión a venta</option>
@@ -267,8 +287,8 @@ function ProductsTab({ from, to }: { from: string; to: string }) {
                         <th className="py-2 pr-3 font-medium">Producto</th>
                         <th className="px-2 text-right font-medium">Vistas</th>
                         <th className="px-2 text-right font-medium">Únicas*</th>
-                        <th className="px-2 text-right font-medium">WhatsApp</th>
                         <th className="px-2 text-right font-medium">Carrito</th>
+                        <th className="px-2 text-right font-medium">WhatsApp</th>
                         <th className="px-2 text-right font-medium">Solicitudes</th>
                         <th className="px-2 text-right font-medium">Confirmadas</th>
                         <th className="px-2 text-right font-medium">Ventas</th>
@@ -285,8 +305,8 @@ function ProductsTab({ from, to }: { from: string; to: string }) {
                           </td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.views)}</td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.unique_sessions)}</td>
-                          <td className="px-2 text-right tabular-nums">{fmt(item.whatsapp)}</td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.add_to_cart)}</td>
+                          <td className="px-2 text-right tabular-nums">{fmt(item.whatsapp)}</td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.requests)}</td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.confirmed)}</td>
                           <td className="px-2 text-right tabular-nums">{fmt(item.sold)}</td>
@@ -303,7 +323,7 @@ function ProductsTab({ from, to }: { from: string; to: string }) {
                       <div className="font-medium text-gray-900">{item.title}</div>
                       <div className="text-xs text-gray-500">{shownSku(item.sku)} · {item.category || "—"}{!item.available ? " · sin stock" : ""}</div>
                       <dl className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
-                        {[["Vistas", item.views], ["Interés", item.interest], ["Solicitudes", item.requests], ["Confirmadas", item.confirmed], ["Ventas", item.sold], ["Vista→venta", pctText(item.rates.salePerView)]].map(([label, value]) => (
+                        {[["Vistas", item.views], ["Carrito", item.add_to_cart], ["WhatsApp", item.whatsapp], ["Solicitudes", item.requests], ["Confirmadas", item.confirmed], ["Ventas", item.sold], ["Vista→venta", pctText(item.rates.salePerView)], ["Únicas*", item.unique_sessions], ["Tiempo", item.avgSeconds ? `${item.avgSeconds}s` : "—"]].map(([label, value]) => (
                           <div key={String(label)} className="rounded-lg bg-gray-50 p-1.5"><dt className="text-gray-500">{label}</dt><dd className="font-semibold tabular-nums text-gray-900">{typeof value === "number" ? fmt(value) : value}</dd></div>
                         ))}
                       </dl>
@@ -329,7 +349,7 @@ function ProductsTab({ from, to }: { from: string; to: string }) {
               {data.interestWithoutStock.length ? (
                 <ul className="divide-y text-sm">
                   {data.interestWithoutStock.map((item: any) => (
-                    <li key={item.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 truncate">{item.title}</span><span className="shrink-0 tabular-nums text-gray-600">{fmt(item.views)} vistas · {fmt(item.interest)} interés</span></li>
+                    <li key={item.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 truncate">{item.title}</span><span className="shrink-0 tabular-nums text-gray-600">{fmt(item.views)} vistas · {fmt(item.add_to_cart)} carrito · {fmt(item.whatsapp)} WhatsApp</span></li>
                   ))}
                 </ul>
               ) : <Empty text="Ningún producto sin stock recibió interés en este periodo." />}
@@ -354,12 +374,13 @@ function SummaryTable({ rows }: { rows: any[] }) {
   if (!rows.length) return <Empty />;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[420px] text-sm">
+      <table className="w-full min-w-[480px] text-sm">
         <thead>
           <tr className="border-b text-left text-xs text-gray-500">
             <th className="py-2 pr-2 font-medium">Grupo</th>
             <th className="px-2 text-right font-medium">Vistas</th>
-            <th className="px-2 text-right font-medium">Interés</th>
+            <th className="px-2 text-right font-medium">Carrito</th>
+            <th className="px-2 text-right font-medium">WhatsApp</th>
             <th className="px-2 text-right font-medium">Solicitudes</th>
             <th className="px-2 text-right font-medium">Ventas</th>
             <th className="px-2 text-right font-medium">Vista→venta</th>
@@ -370,7 +391,8 @@ function SummaryTable({ rows }: { rows: any[] }) {
             <tr key={row.key} className="border-b last:border-0">
               <td className="py-2 pr-2 capitalize">{row.key}</td>
               <td className="px-2 text-right tabular-nums">{fmt(row.views)}</td>
-              <td className="px-2 text-right tabular-nums">{fmt(row.interest)}</td>
+              <td className="px-2 text-right tabular-nums">{fmt(row.addToCart)}</td>
+              <td className="px-2 text-right tabular-nums">{fmt(row.whatsapp)}</td>
               <td className="px-2 text-right tabular-nums">{fmt(row.requests)}</td>
               <td className="px-2 text-right tabular-nums">{fmt(row.sold)}</td>
               <td className="px-2 text-right tabular-nums">{pctText(row.salePerView)}</td>
@@ -423,7 +445,7 @@ function FunnelTab({ from, to }: { from: string; to: string }) {
     <div className="space-y-4">
       <Status loading={state.loading} error={state.error} />
       {data && (
-        <Card title="Embudo comercial" note="Un clic en WhatsApp es interés, no una venta. Las ventas son solicitudes entregadas.">
+        <Card title="Embudo comercial" note="El camino de compra en la web. Las ventas son solicitudes entregadas.">
           <ol className="space-y-3">
             {data.stages.map((stage: any) => (
               <li key={stage.key}>
@@ -446,6 +468,9 @@ function FunnelTab({ from, to }: { from: string; to: string }) {
               Mayor pérdida: de la etapa anterior a <strong>{data.biggestDrop.label}</strong> solo pasa el {pctText(data.biggestDrop.fromPrevious)}.
             </p>
           )}
+          <p className="mt-4 rounded-xl bg-gray-50 p-3 text-sm text-gray-700">
+            Por WhatsApp, fuera de este camino: <strong>{fmt(data.whatsapp.product)}</strong> clics por un equipo concreto, <strong>{fmt(data.whatsapp.general)}</strong> con el mensaje genérico y <strong>{fmt(data.whatsapp.deliveryQuotes)}</strong> para cotizar entrega. Son consultas, no ventas.
+          </p>
           <p className="mt-3 text-xs text-gray-500">
             Además, en el panel se registraron {fmt(data.salesRecorded.n)} ventas por {money(data.salesRecorded.amount)} en este periodo (incluye ventas que no pasaron por la web).
           </p>
@@ -474,14 +499,16 @@ function SourcesTab({ from, to }: { from: string; to: string }) {
           <Card title="Campañas (UTM y anuncios)" note="Lo que hicieron después las sesiones de cada campaña (solo de quienes aceptaron analíticas).">
             {data.campaigns.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="w-full min-w-[800px] text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs text-gray-500">
                       <th className="py-2 pr-2 font-medium">Fuente / medio / campaña</th>
                       <th className="px-2 text-right font-medium">Visitas</th>
                       <th className="px-2 text-right font-medium">Sesiones</th>
                       <th className="px-2 text-right font-medium">Vistas de producto</th>
-                      <th className="px-2 text-right font-medium">Interés</th>
+                      <th className="px-2 text-right font-medium">Carrito</th>
+                      <th className="px-2 text-right font-medium">WhatsApp equipo</th>
+                      <th className="px-2 text-right font-medium">WhatsApp genérico</th>
                       <th className="px-2 text-right font-medium">Solicitudes</th>
                     </tr>
                   </thead>
@@ -492,7 +519,9 @@ function SourcesTab({ from, to }: { from: string; to: string }) {
                         <td className="px-2 text-right tabular-nums">{fmt(row.visits)}</td>
                         <td className="px-2 text-right tabular-nums">{fmt(row.sessions)}</td>
                         <td className="px-2 text-right tabular-nums">{fmt(row.product_views)}</td>
-                        <td className="px-2 text-right tabular-nums">{fmt(row.interest)}</td>
+                        <td className="px-2 text-right tabular-nums">{fmt(row.add_to_cart)}</td>
+                        <td className="px-2 text-right tabular-nums">{fmt(row.whatsapp_product)}</td>
+                        <td className="px-2 text-right tabular-nums">{fmt(row.whatsapp_general)}</td>
                         <td className="px-2 text-right tabular-nums">{fmt(row.requests)}</td>
                       </tr>
                     ))}
@@ -524,8 +553,10 @@ function SellerTrafficTab({ from, to }: { from: string; to: string }) {
             <Kpi label="Visitas a tus productos" metric={data.totals.views} note="Cada vez que alguien abre la página de uno de tus productos." />
             <div className="rounded-2xl border border-gray-200 bg-white p-4">
               <div className="text-xs font-medium text-gray-500">Interés</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{fmt(data.totals.interest)}</div>
-              <div className="mt-1 text-[11px] leading-4 text-gray-500">Clics en WhatsApp + añadidos al carrito en el periodo.</div>
+              <dl className="mt-1 space-y-0.5 text-sm text-gray-600">
+                <div className="flex items-baseline justify-between gap-2"><dt>Al carrito</dt><dd className="text-xl font-semibold tabular-nums text-gray-900">{fmt(data.totals.addToCart)}</dd></div>
+                <div className="flex items-baseline justify-between gap-2"><dt>WhatsApp</dt><dd className="text-xl font-semibold tabular-nums text-gray-900">{fmt(data.totals.whatsapp)}</dd></div>
+              </dl>
             </div>
             <div className="rounded-2xl border border-gray-200 bg-white p-4">
               <div className="text-xs font-medium text-gray-500">Productos con visitas</div>
@@ -552,7 +583,8 @@ function SellerTrafficTab({ from, to }: { from: string; to: string }) {
                     </div>
                     <div className="flex shrink-0 gap-4 text-right tabular-nums">
                       <div><div className="font-semibold text-gray-900">{fmt(item.views)}</div><div className="text-[11px] text-gray-500">visitas</div></div>
-                      <div><div className="font-semibold text-gray-900">{fmt(item.whatsapp + item.add_to_cart)}</div><div className="text-[11px] text-gray-500">interés</div></div>
+                      <div><div className="font-semibold text-gray-900">{fmt(item.add_to_cart)}</div><div className="text-[11px] text-gray-500">carrito</div></div>
+                      <div><div className="font-semibold text-gray-900">{fmt(item.whatsapp)}</div><div className="text-[11px] text-gray-500">WhatsApp</div></div>
                       <div className="min-w-24"><div className="font-semibold text-gray-900">{sourceLabel(item.top_source)}</div><div className="text-[11px] text-gray-500">procedencia principal</div></div>
                     </div>
                   </li>

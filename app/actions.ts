@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { cache } from "react";
 import type { MarketplaceData } from "@/lib/marketplace";
+import { cleanTitle, withCleanTitles } from "@/lib/catalog-listing";
 import type { ServicesAccessoriesState, ServicesAccessoryItem } from "@/lib/services-accessories";
 import { readCompatibleModelRows, type CompatibleModelRow } from "@/lib/accessory-compatibility";
 
@@ -327,12 +328,13 @@ export async function listCatalog(params: { category?: string } = {}) {
   const qs = new URLSearchParams(
     Object.entries({ category: params.category || "" }).filter(([, v]) => String(v)) as any
   ).toString();
-  return apiFetch<{ items: any[] }>(`/catalog${qs ? `?${qs}` : ""}`, {
+  const data = await apiFetch<{ items: any[] }>(`/catalog${qs ? `?${qs}` : ""}`, {
     method: "GET",
     cache: "force-cache",
     next: { revalidate: 300, tags: ["catalog-products"] },
     timeoutMs: PUBLIC_READ_TIMEOUT_MS,
   });
+  return { ...data, items: (data.items || []).map((row: any) => withCleanTitles(row)) as any[] };
 }
 
 export async function listAdminCatalog() {
@@ -466,7 +468,7 @@ function revalidateClientPurchases() {
 }
 
 export async function getHomeCatalog() {
-  return apiFetch<{
+  const data = await apiFetch<{
     items: Array<{
       id: string;
       product_id?: string;
@@ -517,16 +519,19 @@ export async function getHomeCatalog() {
     next: { revalidate: 300, tags: ["catalog-products"] },
     timeoutMs: PUBLIC_READ_TIMEOUT_MS,
   });
+  const clean = <T extends { title: string }>(rows: T[]) => rows.map((row) => ({ ...row, title: cleanTitle(row.title) }));
+  return { ...data, items: clean(data.items || []), featured: clean(data.featured || []), ...(data.promotions ? { promotions: clean(data.promotions) } : {}) };
 }
 
 // Comparte metadata y página en la misma renderización, incluso con timeout.
 const readCatalogItem = cache(async (slug: string) => {
-  return apiFetch<{ item: any }>(`/catalog/${encodeURIComponent(slug)}`, {
+  const data = await apiFetch<{ item: any }>(`/catalog/${encodeURIComponent(slug)}`, {
     method: "GET",
     cache: "force-cache",
     next: { revalidate: 300, tags: ["catalog-products"] },
     timeoutMs: PUBLIC_READ_TIMEOUT_MS,
   });
+  return { ...data, item: withCleanTitles(data.item) };
 });
 
 export async function getCatalogItem(slug: string) {
@@ -595,6 +600,8 @@ export async function markProductSold(
     customerKind?: string;
     salePlaceType?: string;
     saleLocation?: string;
+    /** Entrega cobrada al cliente, aparte de salePrice. Vacío = sin entrega. */
+    deliveryCost?: string | number;
     stagedId?: string;
     exchangeRate?: string | number;
     clientPhotoUrl?: string;
@@ -633,6 +640,8 @@ export async function markStagedProductSold(
     customerKind?: string;
     salePlaceType?: string;
     saleLocation?: string;
+    /** Entrega cobrada al cliente, aparte de salePrice. Vacío = sin entrega. */
+    deliveryCost?: string | number;
     exchangeRate?: string | number;
     clientPhotoUrl?: string;
     accesoriosStockIds?: number[];
@@ -722,6 +731,8 @@ export async function updateSale(
     salePrice?: string | number;
     salePlaceType?: string;
     saleLocation?: string;
+    /** Entrega cobrada al cliente, aparte de salePrice. Vacío = sin entrega. */
+    deliveryCost?: string | number;
   }
 ) {
   const cookieStore = await cookies();
@@ -878,8 +889,25 @@ export async function getAccessoryCompatibleModels() {
   }
 }
 
+export type SaleDeliveryHint = {
+  rates: Array<{ name: string; cost: number }>;
+  request: { number: string; place: string; pickup: boolean; cost: number; registered: boolean } | null;
+};
+
+/** Costo de entrega sugerido al vender: tarifas y última solicitud web del cliente. Si falla, se escribe a mano. */
+export async function saleDeliveryHint(contact: string, productId?: string): Promise<SaleDeliveryHint> {
+  const token = (await cookies()).get("token")?.value;
+  if (!token) return { rates: [], request: null };
+  try {
+    const query = new URLSearchParams({ contact, product: productId || "" });
+    return await apiFetch<SaleDeliveryHint>(`/admin/sale-delivery?${query}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  } catch {
+    return { rates: [], request: null };
+  }
+}
+
 /** warehouse=false: vendedor externo, sin Almacén ni lugares fijos de Macsomenos (escribe dónde vendió). */
-export type SalePlaceOptions = { fixed: string[]; warehouse?: boolean; frequent: Array<{ name: string; count: number }> };
+export type SalePlaceOptions = { fixed: string[]; malls?: string[]; warehouse?: boolean; frequent: Array<{ name: string; count: number }> };
 
 /** Opciones del selector «Lugar de venta». Si falla, queda solo el texto libre (nunca Almacén para una tienda). */
 export async function listSalePlaces(): Promise<SalePlaceOptions> {
